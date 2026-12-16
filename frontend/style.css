@@ -52,6 +52,13 @@ button, input, select, [tabindex="0"] { -webkit-tap-highlight-color: transparent
 
 /* Header */
 .main-header { text-align: center; padding: 4px 12px 8px; }
+.brand-name {
+    margin-bottom: 14px;
+    color: var(--primary);
+    font-size: clamp(26px, 4vw, 34px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
 .header-badge, .privacy-badge {
     display: inline-flex;
     align-items: center;
