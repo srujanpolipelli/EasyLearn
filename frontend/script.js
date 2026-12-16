@@ -19,21 +19,12 @@ const REQUEST_TIMEOUT_MS = 280000; // Vercel stops functions at 300 s
 let currentNotesData = null;
 let currentFont = 'font-kalam';
 let isLinedPaper = true;
-let currentInputType = 'youtube';
+let currentInputType = 'topic';
 
 // Trigger generation when user presses Enter in the input box
 document.addEventListener("DOMContentLoaded", () => {
-    const youtubeInput = document.getElementById("youtubeUrl");
     const topicInput = document.getElementById("topicInput");
-    
-    if (youtubeInput) {
-        youtubeInput.addEventListener("keydown", (e) => {
-            if (e.key === "Enter") {
-                generateNotes();
-            }
-        });
-    }
-    
+
     if (topicInput) {
         topicInput.addEventListener("keydown", (e) => {
             if (e.key === "Enter") {
@@ -124,27 +115,11 @@ function switchInputType(type) {
     });
     
     // Show/hide appropriate input groups
-    document.getElementById('youtubeInput').style.display = type === 'youtube' ? 'flex' : 'none';
     document.getElementById('topicInputGroup').style.display = type === 'topic' ? 'flex' : 'none';
     document.getElementById('documentInput').style.display = type === 'document' ? 'flex' : 'none';
-    
-    // Focus the appropriate input
-    if (type === 'youtube') {
-        document.getElementById('youtubeUrl').focus();
-    } else if (type === 'topic') {
-        document.getElementById('topicInput').focus();
-    }
-}
 
-/**
- * Load sample video URL and automatically initiate note generation
- */
-function loadSample(url) {
-    switchInputType('youtube');
-    const input = document.getElementById("youtubeUrl");
-    if (input) {
-        input.value = url;
-        generateNotes();
+    if (type === 'topic') {
+        document.getElementById('topicInput').focus();
     }
 }
 
@@ -168,7 +143,6 @@ async function generateNotes() {
     const statusContainer = document.getElementById("statusContainer");
     const statusTitle = document.getElementById("statusTitle");
     const statusStep = document.getElementById("statusStep");
-    const generateBtnYoutube = document.getElementById("generateBtn");
     const generateBtnTopic = document.getElementById("generateBtnTopic");
     const generateBtnDoc = document.getElementById("generateBtnDoc");
 
@@ -177,16 +151,7 @@ async function generateNotes() {
     let filename = "uploaded_file";
 
     // Get input based on current type
-    if (inputType === 'youtube') {
-        const urlInput = document.getElementById("youtubeUrl");
-        inputData = urlInput.value.trim();
-        
-        if (!inputData) {
-            showToast("⚠️ Please paste a YouTube video URL first!");
-            urlInput.focus();
-            return;
-        }
-    } else if (inputType === 'topic') {
+    if (inputType === 'topic') {
         const topicInput = document.getElementById("topicInput");
         inputData = topicInput.value.trim();
         
@@ -226,8 +191,7 @@ async function generateNotes() {
     statusContainer.style.display = "flex";
     
     // Disable appropriate button
-    if (inputType === 'youtube') generateBtnYoutube.disabled = true;
-    else if (inputType === 'topic') generateBtnTopic.disabled = true;
+    if (inputType === 'topic') generateBtnTopic.disabled = true;
     else if (inputType === 'ppt' || inputType === 'pdf' || inputType === 'txt' || inputType === 'docx') generateBtnDoc.disabled = true;
     
     statusTitle.innerText = "Connecting to service...";
@@ -285,8 +249,7 @@ async function generateNotes() {
         statusContainer.style.display = "none";
         
         // Re-enable appropriate button
-        if (inputType === 'youtube') generateBtnYoutube.disabled = false;
-        else if (inputType === 'topic') generateBtnTopic.disabled = false;
+        if (inputType === 'topic') generateBtnTopic.disabled = false;
         else if (inputType === 'ppt' || inputType === 'pdf' || inputType === 'txt' || inputType === 'docx') generateBtnDoc.disabled = false;
 
         // Hosting platforms may return plain-text/HTML errors (e.g. 413 too large, 504 timeout).
@@ -328,13 +291,12 @@ async function generateNotes() {
         statusContainer.style.display = "none";
         
         // Re-enable appropriate button
-        if (inputType === 'youtube') generateBtnYoutube.disabled = false;
-        else if (inputType === 'topic') generateBtnTopic.disabled = false;
+        if (inputType === 'topic') generateBtnTopic.disabled = false;
         else if (inputType === 'ppt' || inputType === 'pdf' || inputType === 'txt' || inputType === 'docx') generateBtnDoc.disabled = false;
 
         console.error("Fetch error:", error);
         if (error.name === "AbortError") {
-            renderError("This is taking too long. Please try again, or try a shorter video/document.");
+            renderError("This is taking too long. Please try again, or try a shorter document.");
         } else if (API_BASE === LOCAL_API) {
             renderError("Could not connect to the EasyLearn server on port 8000. In VS Code press Ctrl+Shift+B to start it, then try again.");
         } else {
@@ -359,16 +321,8 @@ function renderNotes(data) {
     const parsedHTML = parseMarkdownToNotesHTML(data.markdown || "");
 
     // Determine input type icon and label
-    let inputIcon = "▶️";
-    let inputLabel = "YouTube Video";
-    
-    if (data.input_type === "topic") {
-        inputIcon = "📝";
-        inputLabel = "Topic";
-    } else if (["ppt", "pdf", "txt", "docx"].includes(data.input_type)) {
-        inputIcon = "📄";
-        inputLabel = "Document";
-    }
+    const inputIcon = data.input_type === "topic" ? "📝" : "📄";
+    const inputLabel = data.input_type === "topic" ? "Topic" : "Document";
 
     const html = `
         <!-- Input Information Card -->
@@ -405,8 +359,11 @@ function renderNotes(data) {
                 <button type="button" class="tool-btn" onclick="copyNotes()" title="Copy entire study notes to clipboard">
                     📋 Copy Notes
                 </button>
-                <button type="button" class="tool-btn" onclick="printNotes()" title="Save as PDF or Print notebook sheet">
-                    🖨️ Save as PDF / Print
+                <button type="button" class="tool-btn" id="downloadPdfBtn" onclick="downloadPDF(this)" title="Download the notes as a PDF file">
+                    ⬇️ Download PDF
+                </button>
+                <button type="button" class="tool-btn" onclick="printNotes()" title="Open the browser's print dialog">
+                    🖨️ Print
                 </button>
                 <button type="button" class="tool-btn" onclick="toggleTranscript()" title="Toggle raw input content">
                     👁️ Raw Content
@@ -639,6 +596,65 @@ function printNotes() {
 }
 
 /**
+ * Download the notebook sheet as a PDF file (keeps lined paper, fonts and highlights).
+ * Uses html2pdf.js; falls back to the print dialog if the library couldn't load.
+ */
+async function downloadPDF(btn) {
+    const sheet = document.getElementById("notebookSheet");
+    if (!sheet || !currentNotesData) {
+        showToast("⚠️ No notes to download!");
+        return;
+    }
+    if (typeof html2pdf === "undefined") {
+        showToast("PDF tool didn't load. Opening print: choose \"Save as PDF\".");
+        window.print();
+        return;
+    }
+
+    const safeName = (currentNotesData.title || "study-notes")
+        .replace(/[\\/:*?"<>|]+/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .substring(0, 80) || "study-notes";
+
+    const originalLabel = btn ? btn.innerHTML : "";
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = "⏳ Creating PDF...";
+    }
+    sheet.classList.add("pdf-export");
+
+    try {
+        // Make sure the handwriting fonts are ready before taking the snapshot
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+
+        await html2pdf()
+            .set({
+                margin: [8, 6, 8, 6], // mm: top, left, bottom, right
+                filename: `${safeName} - EasyLearn Notes.pdf`,
+                image: { type: "jpeg", quality: 0.95 },
+                html2canvas: { scale: 2, useCORS: true, backgroundColor: "#fffdfa", scrollY: 0 },
+                jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+                // Don't cut a heading, bullet or summary box in half across pages
+                pagebreak: { mode: ["css", "legacy"], avoid: ["li", "h1", "h2", "h3", ".sticky-note", ".notebook-header-row"] }
+            })
+            .from(sheet)
+            .save();
+        showToast("✅ PDF downloaded!");
+    } catch (err) {
+        console.error("PDF export error:", err);
+        showToast("⚠️ Couldn't create the PDF. Opening print instead: choose \"Save as PDF\".");
+        window.print();
+    } finally {
+        sheet.classList.remove("pdf-export");
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = originalLabel;
+        }
+    }
+}
+
+/**
  * Show / hide raw transcript
  */
 function toggleTranscript() {
@@ -663,7 +679,7 @@ function renderError(message) {
             <div>
                 <strong>Notice:</strong> ${escapeHTML(message)}
                 <div style="margin-top: 6px; font-size: 13px; color: #7f1d1d;">
-                    💡 <em>Tip: Make sure your input is valid. For YouTube videos, ensure captions are enabled. For topics, enter a clear subject name. For documents, select a valid .pptx, .pdf, .txt, or .docx file.</em>
+                    💡 <em>Tip: For topics, enter a clear subject name. For documents, select a valid .pptx, .pdf, .txt, or .docx file.</em>
                 </div>
             </div>
         </div>

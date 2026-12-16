@@ -450,7 +450,8 @@ body {
 
 /* Ruled notebook lines effect */
 .notebook-sheet.lined-paper {
-    background-image: repeating-linear-gradient(
+    /* A single 32px gradient tile repeated down the page (draws reliably on screen, in print and in PDF export) */
+    background-image: linear-gradient(
         to bottom,
         transparent 0px,
         transparent 31px,
@@ -458,8 +459,17 @@ body {
         var(--notebook-line) 32px
     );
     background-size: 100% 32px;
-    background-attachment: local;
+    background-repeat: repeat;
     line-height: 32px;
+}
+
+/* Applied only while "Download PDF" takes its snapshot */
+.notebook-sheet.pdf-export {
+    box-shadow: none;
+    border-radius: 0;
+    border: none;
+    min-height: 0;
+    --notebook-line: rgba(100, 116, 139, 0.45);
 }
 
 /* Margin Red Line */
@@ -878,7 +888,4 @@ mark, .highlight {
     .ppt-label {
         padding: 20px 12px;
     }
-}
-.author-tag {
-  color: rgb(79, 50, 167); /* Replace with any color you like */
 }

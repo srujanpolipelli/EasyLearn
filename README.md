@@ -1,6 +1,6 @@
-# EasyLearn - Multi-Input to Handwritten Notes
+# EasyLearn - Handwritten Study Notes
 
-Turn YouTube lectures, topic names, and documents (PPTX, PDF, TXT, DOCX) into structured, handwritten-style study notes.
+Turn topic names and documents (PPTX, PDF, TXT, DOCX) into structured, handwritten-style study notes. Notes can be downloaded as a PDF file with the ruled-paper look.
 
 One FastAPI app serves both the API and the website, so a single deployment on Vercel or Render gives you a public link that anyone can use. You don't need to keep a server running on your computer.
 
@@ -52,21 +52,10 @@ Every setting is optional. See `.env.example`.
 |---|---|
 | `GEMINI_API_KEY` | Google Gemini key (free at https://aistudio.google.com/apikey) for better AI notes. Without it, the app uses Pollinations AI and then the built-in notes generator. |
 | `GEMINI_MODELS` | Comma-separated Gemini models to try, in order. |
-| `WEBSHARE_PROXY_USERNAME` / `WEBSHARE_PROXY_PASSWORD` | Proxy for YouTube captions (see below). |
-| `YOUTUBE_PROXY_URL` | Any HTTP(S) proxy for YouTube captions, e.g. `http://user:pass@host:port`. |
 | `AI_TIME_BUDGET` | Seconds the AI step may take before falling back to the built-in generator (default 220; keep it under 300 on Vercel). |
 | `ALLOWED_ORIGINS` | Only needed if you host the website on a different domain than the API. |
 
 Never commit your `.env` file. It is already in `.gitignore`.
-
-### YouTube captions on cloud hosting
-
-YouTube often blocks caption requests that come from cloud servers (Vercel, Render, AWS and similar). If YouTube links work on your computer but fail once deployed with a "YouTube is blocking caption requests" message, set a proxy:
-
-- A [Webshare](https://www.webshare.io) **Residential** proxy plan: set `WEBSHARE_PROXY_USERNAME` and `WEBSHARE_PROXY_PASSWORD`.
-- Or any other proxy: set `YOUTUBE_PROXY_URL`.
-
-Topic and document notes don't depend on YouTube and work without a proxy.
 
 ## Limits
 
@@ -87,8 +76,8 @@ Topic and document notes don't depend on YouTube and work without a proxy.
 
 ```json
 {
-  "input_type": "youtube | topic | ppt | pdf | txt | docx",
-  "content": "YouTube URL | topic name | base64-encoded file",
+  "input_type": "topic | ppt | pdf | txt | docx",
+  "content": "topic name | base64-encoded file",
   "filename": "optional original file name"
 }
 ```

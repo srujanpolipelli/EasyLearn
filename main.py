@@ -23,7 +23,6 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from youtube_transcript_api import YouTubeTranscriptApi
 from typing import Optional
 import PyPDF2
 import docx
@@ -47,150 +46,9 @@ app.add_middleware(
 )
 
 class InputRequest(BaseModel):
-    input_type: str  # 'youtube', 'topic', 'ppt', 'pdf', 'txt', 'docx'
-    content: str     # URL for YouTube, topic text, or base64 encoded file
+    input_type: str  # 'topic', 'ppt', 'pdf', 'txt', 'docx'
+    content: str     # topic text, or base64 encoded file
     filename: Optional[str] = None  # original uploaded file name (optional)
-
-_VIDEO_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{11}$")
-
-def extract_video_id(url: str) -> str | None:
-    """
-    Extract the 11-character video ID from a YouTube link (watch, youtu.be, shorts, live, embed,
-    mobile, music) or a bare ID. Returns None for anything else, such as channel or playlist links.
-    """
-    from urllib.parse import urlparse, parse_qs
-
-    url = url.strip()
-    if _VIDEO_ID_RE.match(url):
-        return url
-    if "://" not in url:
-        url = "https://" + url
-
-    try:
-        parsed = urlparse(url)
-    except ValueError:
-        return None
-    host = (parsed.hostname or "").lower()
-    if host.startswith("www."):
-        host = host[4:]
-    path_parts = [p for p in parsed.path.split("/") if p]
-
-    candidate = None
-    if host == "youtu.be":
-        candidate = path_parts[0] if path_parts else None
-    elif host in ("youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com"):
-        query_v = parse_qs(parsed.query).get("v", [None])[0]
-        if query_v:
-            candidate = query_v
-        elif len(path_parts) >= 2 and path_parts[0] in ("shorts", "live", "embed", "v", "e"):
-            candidate = path_parts[1]
-
-    if candidate and _VIDEO_ID_RE.match(candidate):
-        return candidate
-    return None
-
-def describe_invalid_youtube_link(url: str) -> str:
-    """Explain why a link isn't a single video, so the user knows what to paste instead."""
-    lower = url.lower()
-    if "list=" in lower or "/playlist" in lower:
-        return "This is a playlist link. Open one video from the playlist and paste that video's link."
-    if "/@" in lower or "/channel/" in lower or "/c/" in lower or "/user/" in lower:
-        return "This is a channel link. Open one of the channel's videos and paste that video's link."
-    if "youtube.com" in lower or "youtu.be" in lower:
-        return "This YouTube link doesn't point to a single video. Open the video and copy its link from the address bar or the Share button."
-    return "That doesn't look like a YouTube video link. Paste a link like https://www.youtube.com/watch?v=... or https://youtu.be/..."
-
-def get_video_metadata(video_id: str) -> dict:
-    """Fetch video title, author, and thumbnail via YouTube's free oEmbed API."""
-    default_meta = {
-        "title": "Lecture Study Notes",
-        "author": "YouTube Educator",
-        "thumbnail_url": f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
-    }
-    try:
-        res = requests.get(
-            f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={video_id}&format=json",
-            timeout=5
-        )
-        if res.status_code == 200:
-            data = res.json()
-            return {
-                "title": data.get("title") or default_meta["title"],
-                "author": data.get("author_name") or default_meta["author"],
-                "thumbnail_url": f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
-            }
-    except Exception as e:
-        print(f"oEmbed fetch notice: {e}")
-    return default_meta
-
-def _build_transcript_api() -> YouTubeTranscriptApi:
-    """
-    YouTube often blocks requests from cloud servers (Vercel, Render, AWS...).
-    If proxy settings are present in the environment, route transcript requests through them.
-    """
-    ws_user = os.environ.get("WEBSHARE_PROXY_USERNAME", "").strip()
-    ws_pass = os.environ.get("WEBSHARE_PROXY_PASSWORD", "").strip()
-    proxy_url = os.environ.get("YOUTUBE_PROXY_URL", "").strip()
-    try:
-        if ws_user and ws_pass:
-            from youtube_transcript_api.proxies import WebshareProxyConfig
-            return YouTubeTranscriptApi(
-                proxy_config=WebshareProxyConfig(proxy_username=ws_user, proxy_password=ws_pass)
-            )
-        if proxy_url:
-            from youtube_transcript_api.proxies import GenericProxyConfig
-            return YouTubeTranscriptApi(
-                proxy_config=GenericProxyConfig(http_url=proxy_url, https_url=proxy_url)
-            )
-    except Exception as e:
-        print(f"Proxy config notice (continuing without proxy): {e}")
-    return YouTubeTranscriptApi()
-
-def fetch_youtube_transcript(video_id: str) -> str:
-    """
-    Fetch video transcript. Attempts English first, then auto-translates non-English transcripts to English.
-    """
-    api = _build_transcript_api()
-
-    # 1. Try fetching direct English (manual or auto-generated)
-    try:
-        fetched = api.fetch(video_id, languages=["en", "en-US", "en-GB", "en-CA", "en-AU", "en-IN"])
-        text = " ".join(item.text.replace("\n", " ").strip() for item in fetched if item.text)
-        if text.strip():
-            return clean_transcript_text(text)
-    except Exception:
-        pass
-
-    # 2. Try listing transcripts and translating or falling back
-    try:
-        transcript_list = api.list(video_id)
-
-        # First preference: any English variant
-        for t in transcript_list:
-            if t.language_code.startswith("en"):
-                data = t.fetch()
-                text = " ".join(item.text.replace("\n", " ").strip() for item in data if item.text)
-                if text.strip():
-                    return clean_transcript_text(text)
-
-        # Second preference: translate any translatable transcript to English
-        for t in transcript_list:
-            if t.is_translatable:
-                data = t.translate("en").fetch()
-                text = " ".join(item.text.replace("\n", " ").strip() for item in data if item.text)
-                if text.strip():
-                    return clean_transcript_text(text)
-
-        # Third preference: return the first available transcript
-        for t in transcript_list:
-            data = t.fetch()
-            text = " ".join(item.text.replace("\n", " ").strip() for item in data if item.text)
-            if text.strip():
-                return clean_transcript_text(text)
-    except Exception as e:
-        raise Exception(f"Could not retrieve captions: {str(e)}")
-
-    raise Exception("No captions/transcripts found for this YouTube video.")
 
 def clean_transcript_text(text: str) -> str:
     """Clean filler words, multiple spaces, and music/caption markers."""
@@ -582,27 +440,21 @@ def sample_transcript_for_ai(text: str, max_chars: int = 4200, chunks: int = 8) 
         parts.append(piece)
     return "\n\n[...]\n\n".join(parts)
 
-def build_notes_prompt(content: str, title: str, author: str, input_type: str, from_video: bool = False) -> str:
+def build_notes_prompt(content: str, title: str, author: str, input_type: str) -> str:
     """Build the AI prompt. Longer source content asks for more sections."""
     is_topic = input_type == "topic"
     words = len(content.split())
-    if from_video:
-        n_sections, n_terms = "8-10", "8-12"
-    elif is_topic or words > 3000:
+    if is_topic:
+        # Topics are written from the AI's own knowledge; a moderate size keeps generation fast.
+        n_sections, n_terms = "7-9", "8-10"
+    elif words > 3000:
         n_sections, n_terms = "9-12", "10-12"
     elif words > 1200:
         n_sections, n_terms = "8-10", "8-12"
     else:
         n_sections, n_terms = "6-8", "6-10"
 
-    if from_video:
-        source_block = (
-            f"Title: {title}\nCreator: {author}\n\n"
-            "The source is the attached YouTube video. Watch and listen to the whole video and base the notes "
-            "ONLY on what it teaches, covering ALL of its important ideas in the order they appear. Include code, "
-            "formulas, or diagrams shown on screen. Every section heading must be a topic actually covered in the video."
-        )
-    elif is_topic:
+    if is_topic:
         source_block = (
             f"Topic: {title}\n\n"
             "Write the notes from your own expert knowledge of this topic. Cover it the way a good textbook "
@@ -613,8 +465,8 @@ def build_notes_prompt(content: str, title: str, author: str, input_type: str, f
         source_block = (
             f"Title: {title}\nCreator: {author}\n\n"
             f"Source content:\n{content}\n\n"
-            "The source may be an auto-generated transcript with missing punctuation and mis-heard words; "
-            "silently correct obvious transcription errors (for example 'least' -> 'list').\n"
+            "The text was extracted from a document and may have broken line breaks or extraction errors; "
+            "silently correct obvious errors.\n"
             "Base the notes ONLY on what this source teaches, and cover ALL of its important ideas in the order "
             "they appear, not just the beginning. Every section heading must be a topic actually covered in the source. "
             "You may add a short clarification or example from your own knowledge to explain an idea the source "
@@ -669,55 +521,6 @@ Rules:
 - Do not stop early: complete every section above.
 """
 
-def generate_notes_from_youtube_video(video_id: str, title: str, author: str) -> tuple[dict | None, str]:
-    """
-    Fallback when captions can't be fetched (YouTube blocks many cloud servers, or the video has no captions).
-    Gemini watches the public video itself from its URL, so the request comes from Google, not this server.
-    """
-    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not gemini_key:
-        return None, ""
-
-    prompt = build_notes_prompt("", title, author, "youtube", from_video=True)
-
-    models = [m.strip() for m in os.environ.get(
-        "GEMINI_MODELS", "gemini-3.5-flash,gemini-flash-latest,gemini-3.8-flash,gemini-3.5-flash-lite"
-    ).split(",") if m.strip()]
-    deadline = time.monotonic() + AI_TIME_BUDGET
-    for model_name in models:
-        timeout = min(150, deadline - time.monotonic())
-        if timeout < 20:
-            break
-        try:
-            res = requests.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent",
-                headers={"x-goog-api-key": gemini_key},
-                json={
-                    "contents": [{"parts": [
-                        {"file_data": {"file_uri": f"https://www.youtube.com/watch?v={video_id}"}},
-                        {"text": prompt},
-                    ]}],
-                    # Low resolution uses about 3x fewer tokens; lectures don't need sharp frames.
-                    "generationConfig": {"maxOutputTokens": 16384, "temperature": 0.4,
-                                         "mediaResolution": "MEDIA_RESOLUTION_LOW"},
-                },
-                timeout=timeout,
-            )
-            if res.status_code == 200:
-                parts = res.json()["candidates"][0]["content"]["parts"]
-                md_text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
-                if len(md_text) >= 200:
-                    return {"title": title, "author": author, "markdown": md_text, "sections": []}, \
-                        f"Google Gemini ({model_name}, watched the video)"
-                print(f"Gemini video {model_name} notice: response too short")
-            else:
-                print(f"Gemini video {model_name} notice: HTTP {res.status_code} - {res.text[:200]}")
-        except requests.Timeout:
-            print(f"Gemini video {model_name} notice: timed out")
-        except Exception as e:
-            print(f"Gemini video {model_name} notice: {type(e).__name__}")
-    return None, ""
-
 def generate_ai_notes(transcript: str, title: str, author: str, input_type: str = "") -> tuple[dict | None, str]:
     """
     Attempts to generate detailed study notes using free AI:
@@ -748,10 +551,20 @@ def generate_ai_notes(transcript: str, title: str, author: str, input_type: str 
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
                 payload = {
                     "contents": [{"parts": [{"text": gemini_prompt}]}],
-                    "generationConfig": {"maxOutputTokens": 16384, "temperature": 0.4},
+                    # Low thinking: the model spends far less time reasoning before it writes,
+                    # which is most of the waiting time. Note-writing doesn't need deep reasoning.
+                    "generationConfig": {"maxOutputTokens": 16384, "temperature": 0.4,
+                                         "thinkingConfig": {"thinkingLevel": "low"}},
                 }
                 # Send the key as a header so it never appears in URLs or error logs.
                 res = requests.post(url, json=payload, headers={"x-goog-api-key": gemini_key}, timeout=timeout)
+                if res.status_code == 400 and "think" in res.text.lower():
+                    # This model doesn't accept the thinking setting; retry with default settings.
+                    payload["generationConfig"].pop("thinkingConfig")
+                    timeout = remaining(90)
+                    if timeout < 20:
+                        break
+                    res = requests.post(url, json=payload, headers={"x-goog-api-key": gemini_key}, timeout=timeout)
                 if res.status_code == 200:
                     data = res.json()
                     parts = data["candidates"][0]["content"]["parts"]
@@ -827,72 +640,10 @@ def generate_notes(input_request: InputRequest):
     title = "Study Notes"
     author = "EasyLearn AI"
     transcript = ""
-    thumbnail_url = "https://i.ytimg.com/vi/default/hqdefault.jpg"
+    thumbnail_url = ""
     filename = input_request.filename or "uploaded_file"
     
-    if input_type == "youtube":
-        # Handle YouTube URL
-        video_id = extract_video_id(content)
-        
-        if not video_id:
-            return {
-                "success": False,
-                "message": describe_invalid_youtube_link(content)
-            }
-
-        # 1. Fetch metadata (Title, Creator, Thumbnail)
-        metadata = get_video_metadata(video_id)
-        title = metadata["title"]
-        author = metadata["author"]
-        thumbnail_url = metadata["thumbnail_url"]
-
-        # 2. Fetch transcript
-        try:
-            transcript = fetch_youtube_transcript(video_id)
-        except Exception as e:
-            err_msg = str(e)
-            lower_err = err_msg.lower()
-            print(f"Transcript error for {video_id}: {err_msg[:500]}")
-
-            # Captions failed: let Gemini watch the video directly (works even when YouTube blocks this server).
-            notes_data, source = generate_notes_from_youtube_video(video_id, title, author)
-            if notes_data:
-                return {
-                    "success": True,
-                    "message": "Study notes generated successfully!",
-                    "source": source,
-                    "input_type": input_type,
-                    "title": title,
-                    "author": author,
-                    "thumbnail_url": thumbnail_url,
-                    "markdown": notes_data["markdown"],
-                    "summary": "",
-                    "definitions": [],
-                    "sections": [],
-                    "takeaways": [],
-                    "raw_transcript": "Captions couldn't be fetched for this video, so the AI watched the video directly. No transcript text is available.",
-                }
-
-            if "blocking requests from your ip" in lower_err or "requestblocked" in lower_err or "ipblocked" in lower_err:
-                friendly_err = (
-                    "YouTube is blocking caption requests from this server's network (common on cloud hosts), "
-                    "and the AI couldn't watch the video either. Please try again in a minute, or use the Topic or Document options."
-                )
-            elif "disabled" in lower_err or "no transcript" in lower_err or "no captions" in lower_err:
-                friendly_err = "Captions or subtitles are disabled for this video. Please try a lecture with closed captions (CC) enabled."
-            elif "unavailable" in lower_err:
-                friendly_err = "This video is unavailable (private, removed, or region-locked)."
-            else:
-                friendly_err = "Could not retrieve captions for this video. Please try another video with closed captions (CC) enabled."
-
-            return {
-                "success": False,
-                "message": friendly_err,
-                "video_id": video_id,
-                "metadata": metadata
-            }
-            
-    elif input_type == "topic":
+    if input_type == "topic":
         # Handle topic name/input
         title = content.strip()[:150] if content.strip() else "Study Topic"
         author = "User Provided Topic"
@@ -932,7 +683,7 @@ def generate_notes(input_request: InputRequest):
     else:
         return {
             "success": False,
-            "message": f"Invalid input type. Supported types are: youtube, topic, ppt, pdf, txt, docx"
+            "message": f"Invalid input type. Supported types are: topic, ppt, pdf, txt, docx"
         }
 
     # Generate Notes (Try Free AI first, fallback to Smart NLP Synthesizer)
