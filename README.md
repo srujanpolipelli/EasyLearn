@@ -1,95 +1,71 @@
-# EasyLearn - Handwritten Study Notes
+# EasyLearn - Clear Study Notes
 
-Turn topic names and documents (PPTX, PDF, TXT, DOCX) into structured, handwritten-style study notes. Notes can be downloaded as a PDF file with the ruled-paper look.
+EasyLearn turns a topic or uploaded study document into structured, easy-to-understand notes. The responsive interface works on phones, tablets, and laptops, and generated notes can be copied, printed, or downloaded as a ruled-paper PDF.
 
-One FastAPI app serves both the API and the website, so a single deployment on Vercel or Render gives you a public link that anyone can use. You don't need to keep a server running on your computer.
+## Supported inputs
 
-## Project layout
+- Topic names
+- PDF with selectable text
+- Word (`.docx`)
+- PowerPoint (`.pptx`)
+- Excel (`.xlsx`)
+- Plain text and Markdown (`.txt`, `.md`, `.markdown`)
+- Tabular data (`.csv`, `.tsv`)
+- Structured/web text (`.json`, `.html`, `.htm`, `.xml`)
 
-```
-main.py            FastAPI app: API routes + serves the website from frontend/
-frontend/          index.html, script.js, style.css
-requirements.txt   Python dependencies (used by Vercel, Render and local runs)
-.python-version    Python version for Vercel and Render (3.12)
-render.yaml        Render Blueprint (one-click Render setup)
-.env.example       Optional settings (copy to .env for local use)
-```
+Files may be up to 3 MB. Old `.doc`/`.ppt` files must be saved as `.docx`/`.pptx`. Scanned image-only PDFs and images need OCR, which this version does not include.
 
-## Deploy on Vercel
+## How it works
 
-1. Push this repo to GitHub.
-2. On [vercel.com](https://vercel.com), click **Add New > Project** and import the repo. Leave every setting at its default. Vercel detects FastAPI from `main.py` and `requirements.txt`.
-3. Optional: in **Settings > Environment Variables**, add `GEMINI_API_KEY`, then redeploy.
-4. Open the `https://<project>.vercel.app` link.
+1. The server extracts source structure such as pages, slides, headings, tables, sheets, and rows.
+2. Google Gemini creates grounded notes when `GEMINI_API_KEY` is configured.
+3. Pollinations AI is used as a secondary provider.
+4. If both services are unavailable, EasyLearn creates conservative extractive notes from the source rather than inventing content.
 
-## Deploy on Render
+Uploaded document text is sent to the configured AI provider to generate notes. Do not upload confidential documents unless this data flow is acceptable.
 
-1. Push this repo to GitHub.
-2. On [render.com](https://render.com), click **New > Blueprint**, pick the repo, and click **Apply**. `render.yaml` sets the build and start commands for you.
-3. When asked, paste your `GEMINI_API_KEY` or leave it empty.
-4. Open the `https://<service>.onrender.com` link.
+## Run locally on Windows
 
-The Render free plan goes to sleep after about 15 minutes without visitors. The first visit after that takes 30 to 60 seconds to load.
-
-Manual Render setup (without the Blueprint): create a **Web Service** with build command `pip install -r requirements.txt` and start command `uvicorn main:app --host 0.0.0.0 --port $PORT`.
-
-## Run on your computer
-
-```bash
+```powershell
 python -m venv .venv
-.venv\Scripts\activate        # macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-python main.py
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python main.py
 ```
 
-Then open http://localhost:8000. The website and the API run together, so you don't need to open `index.html` separately. In VS Code you can also run the **Start EasyLearn Server** task.
+Open http://localhost:8000. The website and API run together.
 
-## Settings (environment variables)
+## Environment variables
 
-Every setting is optional. See `.env.example`.
+Copy `.env.example` to `.env` for local use. On Vercel or Render, add variables in the project dashboard.
 
 | Variable | Purpose |
 |---|---|
-| `GEMINI_API_KEY` | Google Gemini key (free at https://aistudio.google.com/apikey) for better AI notes. Without it, the app uses Pollinations AI and then the built-in notes generator. |
-| `GEMINI_MODELS` | Comma-separated Gemini models to try, in order. |
-| `AI_TIME_BUDGET` | Seconds the AI step may take before falling back to the built-in generator (default 220; keep it under 300 on Vercel). |
-| `ALLOWED_ORIGINS` | Only needed if you host the website on a different domain than the API. |
+| `GEMINI_API_KEY` | Google Gemini API key for high-quality notes. |
+| `GEMINI_MODELS` | Optional comma-separated Gemini model order. Default: `gemini-3.5-flash`. |
+| `AI_TIME_BUDGET` | Total AI attempt budget in seconds. Default: 160. |
+| `MAX_UPLOAD_MB` | Upload limit, capped at 3.2 MB because Vercel limits request bodies. Default: 3. |
+| `ALLOWED_ORIGINS` | Comma-separated frontend origins when hosting the UI separately. |
 
-Never commit your `.env` file. It is already in `.gitignore`.
+Never commit `.env`; it is ignored by git.
 
-## Limits
+## Deploy on Vercel
 
-- Document uploads: up to 3 MB. Vercel rejects requests larger than 4.5 MB, and the file is base64-encoded, which adds about 33%.
-- Only `.pptx` and `.docx` are supported. Old `.ppt` and `.doc` files must be re-saved in the new format first.
-- Scanned (image-only) PDFs have no text to extract.
+1. Import this GitHub repository at [vercel.com](https://vercel.com).
+2. Keep the detected **FastAPI** preset and root directory `./`.
+3. Add `GEMINI_API_KEY` under Environment Variables.
+4. Deploy. Every later push to `main` redeploys automatically.
+
+## Deploy on Render
+
+Use **New > Blueprint** and select the repository. `render.yaml` contains the build, start, and health-check settings. Add `GEMINI_API_KEY` when prompted.
 
 ## API
 
-| Method | Path | Description |
-|---|---|---|
-| `GET` | `/` | The website |
-| `GET` | `/health` | Health check: `{"status": "ok"}` |
-| `GET` | `/api/status` | App name and version |
-| `POST` | `/generate-notes` | Generate notes |
-
-`POST /generate-notes` request body:
-
-```json
-{
-  "input_type": "topic | ppt | pdf | txt | docx",
-  "content": "topic name | base64-encoded file",
-  "filename": "optional original file name"
-}
-```
-
-The response contains `success`, `message`, `source`, `title`, `author`, `thumbnail_url`, `markdown`, and `raw_transcript`. When `success` is `false`, `message` explains why.
-
-## How notes are generated
-
-1. Google Gemini, if `GEMINI_API_KEY` is set.
-2. Pollinations AI (free, no key).
-3. Built-in Smart NLP Synthesizer, which always works offline.
+- `GET /` - website
+- `GET /health` - health check
+- `GET /api/status` - version and status
+- `POST /generate-notes` - accepts `{input_type, content, filename}`; uploaded file content is Base64 encoded
 
 ## License
 
-MIT License. Feel free to use and modify this project for personal or educational use.
+MIT License. You may use and modify this project for personal or educational use.

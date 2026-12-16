@@ -2,113 +2,110 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EasyLearn - Topics & Documents to Handwritten Study Notes</title>
-    
-    <!-- Google Fonts for Authentic Handwritten Notes and Clean Interface -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="Turn topics and study documents into clear, structured, handwritten-style notes.">
+    <meta name="theme-color" content="#2653b2">
+    <title>EasyLearn - Clear Study Notes</title>
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Kalam:wght@300;400;700&family=Patrick+Hand&display=swap" rel="stylesheet">
-    
-    <!-- Bump ?v= when changing CSS/JS so browsers don't keep using an old cached copy -->
-    <link rel="stylesheet" href="style.css?v=5">
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=Kalam:wght@300;400;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=6">
 </head>
-
 <body>
-
     <div class="app-wrapper">
-        
-        <!-- Header Section -->
         <header class="main-header">
-            <div class="header-badge">✨ 100% Free to Use </div>
-            <h1>📚 EasyLearn: Handwritten Study Notes</h1>
-            <p class="subtitle">
-                Convert topic names or documents (PPTX, PDF, TXT, DOCX) into crystal-clear, structured study notes with headings, subheadings, and authentic handwritten notebook styling.
-            </p>
+            <div class="header-badge">✨ Free study-note generator</div>
+            <h1>Turn study material into notes you can understand</h1>
+            <p class="subtitle">Enter a topic or upload a document. EasyLearn extracts the important ideas and creates structured notes, revision points, and self-test questions.</p>
+            <div class="feature-pills" aria-label="Main features">
+                <span>📚 Clear explanations</span>
+                <span>✍️ Notebook style</span>
+                <span>⬇️ PDF download</span>
+            </div>
         </header>
 
-        <!-- Input Selection Section -->
-        <section class="input-card">
-            <div class="input-group">
-                <div class="input-tabs">
-                    <button class="tab-btn active" onclick="switchInputType('topic')">📝 Topic Name</button>
-                    <button class="tab-btn" onclick="switchInputType('document')">📄 Document Upload</button>
+        <section class="input-card" aria-labelledby="create-notes-heading">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">Create your notes</p>
+                    <h2 id="create-notes-heading">What would you like to study?</h2>
                 </div>
+                <span class="privacy-badge" title="Files are processed only to generate your notes">🔒 Secure upload</span>
             </div>
 
-            <!-- Topic Input -->
-            <div id="topicInputGroup" class="input-group">
-                <div class="input-icon">📝</div>
-                <input
-                    type="text"
-                    id="topicInput"
-                    placeholder="Enter a topic name (e.g., Photosynthesis, Quantum Physics, World War II)"
-                    autocomplete="off"
-                >
-                <button id="generateBtnTopic" onclick="generateNotes()">
-                    <span class="btn-text">Generate Notes ✍️</span>
+            <div class="input-tabs" role="tablist" aria-label="Choose input type">
+                <button id="topicTab" class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="topicPanel" data-input-type="topic">
+                    <span aria-hidden="true">📝</span> Topic
+                </button>
+                <button id="documentTab" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="documentPanel" data-input-type="document" tabindex="-1">
+                    <span aria-hidden="true">📄</span> Upload document
                 </button>
             </div>
 
-            <!-- Document Input -->
-            <div id="documentInput" class="input-group" style="display: none;">
-                <div class="input-icon">📄</div>
-                <input
-                    type="file"
-                    id="documentFile"
-                    accept=".pptx,.pdf,.txt,.docx"
-                    style="display: none;"
-                >
-                <label for="documentFile" class="document-label">
-                    📁 Click to select document or drag & drop here
+            <div id="topicPanel" class="input-panel" role="tabpanel" aria-labelledby="topicTab">
+                <label class="field-label" for="topicInput">Topic or subject</label>
+                <div class="topic-control">
+                    <span class="field-icon" aria-hidden="true">🔎</span>
+                    <input type="text" id="topicInput" maxlength="150" placeholder="For example: Photosynthesis, Newton's laws, Python dictionaries" autocomplete="off">
+                    <button id="generateBtnTopic" class="primary-btn" type="button" disabled>
+                        <span class="button-label">Generate notes</span><span aria-hidden="true">✍️</span>
+                    </button>
+                </div>
+                <p class="field-help">Be specific for better notes, such as “Photosynthesis for class 10” instead of “Biology”.</p>
+
+                <div class="sample-links" aria-label="Sample topics">
+                    <span class="sample-label">Try a sample:</span>
+                    <button type="button" class="sample-btn" data-topic="Photosynthesis">🌱 Photosynthesis</button>
+                    <button type="button" class="sample-btn" data-topic="Python Dictionaries">🐍 Python dictionaries</button>
+                    <button type="button" class="sample-btn" data-topic="Machine Learning Basics">🤖 Machine learning</button>
+                    <button type="button" class="sample-btn" data-topic="Climate Change Effects">🌍 Climate change</button>
+                </div>
+            </div>
+
+            <div id="documentPanel" class="input-panel" role="tabpanel" aria-labelledby="documentTab" hidden>
+                <input class="visually-hidden-file" type="file" id="documentFile" accept=".pdf,.docx,.pptx,.txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.xml,.xlsx" aria-describedby="documentFormats documentPrivacy">
+
+                <label for="documentFile" class="document-dropzone" id="documentDropZone" tabindex="0">
+                    <span class="upload-icon" aria-hidden="true">⬆️</span>
+                    <span class="dropzone-title">Choose a file or drop it here</span>
+                    <span class="dropzone-subtitle">EasyLearn will read its text and organize it into study notes</span>
                 </label>
-                <div id="documentFileName" class="document-filename" style="margin-top: 8px; font-size: 13px; color: #64748b; min-height: 20px;"></div>
-                <div class="document-formats" style="font-size: 12px; color: #94a3b8; margin-top: 4px;">
-                    Supported: PPTX, PDF, TXT, DOCX (max 3 MB)
-                </div>
-                <button id="generateBtnDoc" onclick="generateNotes()" style="margin-top: 12px;">
-                    <span class="btn-text">Generate Notes ✍️</span>
-                </button>
-            </div>
 
-            <!-- Quick sample links for convenient 1-click testing -->
-            <div class="sample-links">
-                <span class="sample-label">Try a sample:</span>
-                
-                <button type="button" class="sample-btn" onclick="loadSampleTopic('Photosynthesis')">
-                    🌱 Photosynthesis
-                </button>
-                <button type="button" class="sample-btn" onclick="loadSampleTopic('Python Dictionaries')">
-                    🐍 Python Dictionaries
-                </button>
-                <button type="button" class="sample-btn" onclick="loadSampleTopic('Machine Learning Basics')">
-                    🤖 Machine Learning
-                </button>
-                <button type="button" class="sample-btn" onclick="loadSampleTopic('Climate Change Effects')">
-                    🌍 Climate Change
+                <div id="selectedFile" class="selected-file" hidden>
+                    <span class="selected-file-icon" aria-hidden="true">📄</span>
+                    <span class="selected-file-details">
+                        <strong id="documentFileName"></strong>
+                        <span id="documentFileSize"></span>
+                    </span>
+                    <button id="removeFileBtn" class="icon-btn" type="button" aria-label="Remove selected file">✕</button>
+                </div>
+
+                <p id="documentFormats" class="field-help"><strong>Supported:</strong> PDF, DOCX, PPTX, XLSX, TXT, Markdown, CSV/TSV, JSON, HTML, and XML. Maximum 3 MB.</p>
+                <p id="documentPrivacy" class="privacy-note">Text from your document is sent to the configured AI service to create the notes. Scanned image-only PDFs are not supported.</p>
+                <div id="fileError" class="inline-error" role="alert" hidden></div>
+
+                <button id="generateBtnDoc" class="primary-btn document-generate-btn" type="button" disabled>
+                    <span class="button-label">Generate notes from file</span><span aria-hidden="true">✍️</span>
                 </button>
             </div>
         </section>
 
-        <!-- Status & Loading Indicator -->
-        <div id="statusContainer" class="status-container" style="display: none;">
-            <div class="spinner"></div>
+        <section id="statusContainer" class="status-container" role="status" aria-live="polite" aria-atomic="true" hidden>
+            <div class="spinner" aria-hidden="true"></div>
             <div class="status-content">
-                <div id="statusTitle" class="status-title">Processing input...</div>
-                <div id="statusStep" class="status-step">Analyzing content and generating study notes</div>
+                <div id="statusTitle" class="status-title">Preparing your material…</div>
+                <div id="statusStep" class="status-step">This may take a moment.</div>
+                <div class="progress-track" aria-hidden="true"><span></span></div>
             </div>
-        </div>
+        </section>
 
-        <!-- Result / Notes Area -->
-        <main id="result" class="result-container"></main>
-
+        <main id="result" class="result-container" aria-live="polite" aria-label="Generated study notes"></main>
     </div>
-    
-    <!-- Toast Notification for Copy/Print Actions -->
-    <div id="toast" class="toast"></div>
 
-    <!-- html2pdf.js: turns the notes sheet into a downloadable PDF file in the browser -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js" defer></script>
-    <script src="script.js?v=5"></script>
+    <script src="script.js?v=6" defer></script>
 </body>
 </html>
