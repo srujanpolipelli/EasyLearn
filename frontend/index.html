@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EasyLearn - Multi-Input to Handwritten Study Notes</title>
+    
+    <!-- Google Fonts for Authentic Handwritten Notes and Clean Interface -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Kalam:wght@300;400;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+    
+    <!-- Bump ?v= when changing CSS/JS so browsers don't keep using an old cached copy -->
+    <link rel="stylesheet" href="style.css?v=4">
+</head>
+
+<body>
+
+    <div class="app-wrapper">
+        
+        <!-- Header Section -->
+        <header class="main-header">
+            <div class="header-badge">✨ 100% Free to Use </div>
+            <h1>📚 EasyLearn: Multi-Input to Handwritten Notes</h1>
+            <p class="subtitle">
+                Convert YouTube lectures, topic names, or various document formats (PPT, PDF, TXT, DOCX) into crystal-clear, structured study notes with headings, subheadings, and authentic handwritten notebook styling.
+            </p>
+        </header>
+
+        <!-- Input Selection Section -->
+        <section class="input-card">
+            <div class="input-group">
+                <div class="input-tabs">
+                    <button class="tab-btn active" onclick="switchInputType('youtube')">▶️ YouTube Link</button>
+                    <button class="tab-btn" onclick="switchInputType('topic')">📝 Topic Name</button>
+                    <button class="tab-btn" onclick="switchInputType('document')">📄 Document Upload</button>
+                </div>
+            </div>
+            
+            <!-- YouTube Input -->
+            <div id="youtubeInput" class="input-group">
+                <div class="input-icon">▶️</div>
+                <input
+                    type="text"
+                    id="youtubeUrl"
+                    placeholder="Paste YouTube link here (e.g., https://www.youtube.com/watch?v=...)"
+                    autocomplete="off"
+                >
+                <button id="generateBtn" onclick="generateNotes()">
+                    <span class="btn-text">Generate Notes ✍️</span>
+                </button>
+            </div>
+
+            <!-- Topic Input -->
+            <div id="topicInputGroup" class="input-group" style="display: none;">
+                <div class="input-icon">📝</div>
+                <input
+                    type="text"
+                    id="topicInput"
+                    placeholder="Enter a topic name (e.g., Photosynthesis, Quantum Physics, World War II)"
+                    autocomplete="off"
+                >
+                <button id="generateBtnTopic" onclick="generateNotes()">
+                    <span class="btn-text">Generate Notes ✍️</span>
+                </button>
+            </div>
+
+            <!-- Document Input -->
+            <div id="documentInput" class="input-group" style="display: none;">
+                <div class="input-icon">📄</div>
+                <input
+                    type="file"
+                    id="documentFile"
+                    accept=".pptx,.pdf,.txt,.docx"
+                    style="display: none;"
+                >
+                <label for="documentFile" class="document-label">
+                    📁 Click to select document or drag & drop here
+                </label>
+                <div id="documentFileName" class="document-filename" style="margin-top: 8px; font-size: 13px; color: #64748b; min-height: 20px;"></div>
+                <div class="document-formats" style="font-size: 12px; color: #94a3b8; margin-top: 4px;">
+                    Supported: PPTX, PDF, TXT, DOCX (max 3 MB)
+                </div>
+                <button id="generateBtnDoc" onclick="generateNotes()" style="margin-top: 12px;">
+                    <span class="btn-text">Generate Notes ✍️</span>
+                </button>
+            </div>
+
+            <!-- Quick sample links for convenient 1-click testing -->
+            <div class="sample-links">
+                <span class="sample-label">Try a sample:</span>
+                
+                <button type="button" class="sample-btn" onclick="loadSample('https://www.youtube.com/watch?v=2IsF7DEtVjg')">
+                    🐍 Python Dictionaries
+                </button>
+                <button type="button" class="sample-btn" onclick="loadSample('https://www.youtube.com/watch?v=hw3Bx5vxKl0')">
+                    ⚡ SolidJS in 100 Seconds
+                </button>
+                <button type="button" class="sample-btn" onclick="loadSampleTopic('Machine Learning Basics')">
+                    🤖 Machine Learning
+                </button>
+                <button type="button" class="sample-btn" onclick="loadSampleTopic('Climate Change Effects')">
+                    🌍 Climate Change
+                </button>
+            </div>
+        </section>
+
+        <!-- Status & Loading Indicator -->
+        <div id="statusContainer" class="status-container" style="display: none;">
+            <div class="spinner"></div>
+            <div class="status-content">
+                <div id="statusTitle" class="status-title">Processing input...</div>
+                <div id="statusStep" class="status-step">Analyzing content and generating study notes</div>
+            </div>
+        </div>
+
+        <!-- Result / Notes Area -->
+        <main id="result" class="result-container"></main>
+
+    </div>
+    
+    <!-- Toast Notification for Copy/Print Actions -->
+    <div id="toast" class="toast"></div>
+
+    <footer>
+        <i><b class="author-tag">By Sruu✨</b></i>
+    </footer>
+
+    <script src="script.js?v=4"></script>
+</body>
+</html>

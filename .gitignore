@@ -1,0 +1,35 @@
+# ── Secrets / environment ─────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── Python ───────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ── Node / frontend build output ─────────────────────
+node_modules/
+dist/
+build/
+.next/
+
+# ── Deploy tooling ───────────────────────────────────
+.vercel/
+
+# ── Editors / OS ─────────────────────────────────────
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ── Logs / local data ────────────────────────────────
+*.log
+*.sqlite
+*.db
