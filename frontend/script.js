@@ -757,18 +757,19 @@ async function downloadPDF() {
 
     const filename = `${sanitizeFilename(currentNotesData.title)} - EasyLearn Notes.pdf`;
     const oldText = button.textContent;
+    const mobile = window.innerWidth < 600; // measured before the page is changed for the PDF
     button.disabled = true;
     button.textContent = "⏳ Creating…";
     sheet.classList.add("pdf-export");
     try {
         if (document.fonts?.ready) await document.fonts.ready;
-        const mobile = window.innerWidth < 600;
         await html2pdf().set({
             margin: [7, 5, 7, 5], filename,
             image: { type: "jpeg", quality: mobile ? 0.88 : 0.93 },
-            html2canvas: { scale: mobile ? 1.35 : 1.8, useCORS: true, backgroundColor: "#fffdfa", scrollY: 0 },
+            html2canvas: { scale: pdfCaptureScale(sheet, mobile ? 1.35 : 1.8), useCORS: true, backgroundColor: "#fffdfa", scrollX: 0, scrollY: 0 },
             jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-            pagebreak: { mode: ["css", "legacy"], avoid: ["h1", "h2", "h3", ".sticky-note", ".notebook-header-row"] }
+            // Move a whole line, bullet or formula to the next page instead of cutting it in half.
+            pagebreak: { mode: ["css", "legacy"], avoid: ["h1", "h2", "h3", "p", "li", ".math-display", ".sticky-note", ".notebook-header-row"] }
         }).from(sheet).save();
         showToast("✅ PDF downloaded");
     } catch (error) {
@@ -781,6 +782,22 @@ async function downloadPDF() {
         button.disabled = false;
         button.textContent = oldText;
     }
+}
+
+// The PDF is made from one tall picture of the notes. Browsers refuse pictures that are too big
+// (iPhones allow about 16 million pixels), which leaves the end of long notes blank or missing.
+// So long notes are captured at a slightly lower sharpness to keep the picture within those limits.
+function pdfCaptureScale(sheet, preferred) {
+    const width = 756; // A4 width minus the PDF margins, in CSS pixels
+    const probe = sheet.cloneNode(true);
+    probe.removeAttribute("id");
+    probe.setAttribute("aria-hidden", "true");
+    probe.style.cssText = `position:absolute; left:-99999px; top:0; width:${width}px; visibility:hidden;`;
+    document.body.appendChild(probe);
+    const height = Math.max(probe.offsetHeight, 1) * 1.15; // plus room for the gaps added at page breaks
+    probe.remove();
+    const maxPixels = window.matchMedia?.("(pointer: coarse)").matches ? 16e6 : 60e6;
+    return Math.min(preferred, 30000 / height, Math.sqrt(maxPixels / (width * height)));
 }
 
 function sanitizeFilename(name) {

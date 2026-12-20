@@ -666,15 +666,28 @@ FORMATTING RULES
 """
 
 
+def last_line_is_complete(markdown: str) -> bool:
+    """False when the text stops part-way, e.g. a last tip that ends "…of Theorems:" with nothing after it."""
+    # Divider lines ("---") at the very end don't count.
+    lines = [line.strip() for line in markdown.strip().splitlines()
+             if line.strip() and not re.fullmatch(r"-{3,}|\*{3,}|_{3,}", line.strip())]
+    last = lines[-1].rstrip("* ").rstrip() if lines else ""
+    return bool(last) and not last.endswith((":", ",", ";", "-", "—", "(", "=", "#"))
+
+
 def validate_ai_markdown(markdown: str) -> bool:
     """Reject empty, truncated, or template-like provider responses."""
     lower = markdown.lower()
     if any(token in lower for token in ("[specific concept", "[term]", "as an ai language model")):
         return False
+    if not last_line_is_complete(markdown):
+        return False
     if "formula sheet" in lower:
         # Formula sheets are short by design and may end with a formula instead of a full stop.
+        # They never use "$" for money, so an odd number of "$" means a formula was cut off.
         return (markdown.lstrip().startswith("# ") and markdown.count("### ") >= 2
-                and "revision" in lower and len(markdown.split()) >= 120)
+                and "revision" in lower and len(markdown.split()) >= 120
+                and markdown.count("$") % 2 == 0 and markdown.count("**") % 2 == 0)
     has_structure = (
         markdown.lstrip().startswith("# ")
         and "executive summary" in lower
@@ -740,7 +753,7 @@ def _summarize_problems(problems: list[str]) -> str:
     return "error"
 
 
-def _try_gemini(prompt: str, gemini_key: str, using_user_key: bool, formula_sheet: bool,
+def _try_gemini(prompt: str, gemini_key: str, using_user_key: bool,
                 remaining) -> tuple[str | None, str, list[str]]:
     """Try each Gemini model in turn. Returns (markdown, model_name, problems)."""
     problems: list[str] = []
@@ -752,7 +765,9 @@ def _try_gemini(prompt: str, gemini_key: str, using_user_key: bool, formula_shee
             "contents": [{"parts": [{"text": prompt}]}],
             # Low thinking: the model spends less time reasoning before it writes, which is most of
             # the waiting time. Note-writing doesn't need deep reasoning.
-            "generationConfig": {"maxOutputTokens": 8192 if formula_sheet else 6144, "temperature": 0.3,
+            # The output limit also covers the model's thinking, so leave plenty of room: a limit that is
+            # too low cuts the notes off part-way. The model stops on its own long before this.
+            "generationConfig": {"maxOutputTokens": 16384, "temperature": 0.3,
                                  "thinkingConfig": {"thinkingLevel": "low"}},
         }
         retried_busy = retried_auth = False
@@ -780,13 +795,17 @@ def _try_gemini(prompt: str, gemini_key: str, using_user_key: bool, formula_shee
                 continue
             if status == 200:
                 try:
-                    parts = res.json()["candidates"][0]["content"]["parts"]
-                    md_text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
-                except (KeyError, IndexError, ValueError, TypeError):
-                    md_text = ""
-                if validate_ai_markdown(md_text):
+                    candidate = res.json()["candidates"][0]
+                    finish = candidate.get("finishReason", "")
+                    md_text = "".join(p.get("text", "") for p in candidate["content"]["parts"]
+                                      if not p.get("thought")).strip()
+                except (KeyError, IndexError, ValueError, TypeError, AttributeError):
+                    finish, md_text = "", ""
+                # MAX_TOKENS means the model was stopped part-way, so the end of the notes is missing.
+                if finish != "MAX_TOKENS" and validate_ai_markdown(md_text):
                     return md_text, model_name, problems
-                print(f"Gemini {model_name} ({who}): incomplete answer ({len(md_text)} chars), trying the next model")
+                print(f"Gemini {model_name} ({who}): incomplete answer ({len(md_text)} chars, "
+                      f"finish={finish or 'unknown'}), trying the next model")
                 problems.append("invalid")
                 break
 
@@ -826,7 +845,6 @@ def generate_ai_notes(transcript: str, title: str, author: str, input_type: str 
     Returns (notes_data, source_name) on success, or (None, reason) where reason is one of
     "auth", "quota", "busy", "invalid", "error" or "missing". Raises UserKeyError if the visitor's key fails.
     """
-    formula_sheet = is_formula_request(title, input_type)
     gemini_prompt = build_notes_prompt(sample_transcript_for_ai(transcript, max_chars=100000), title, author, input_type)
     prompt = build_notes_prompt(sample_transcript_for_ai(transcript, max_chars=16000), title, author, input_type)
 
@@ -844,7 +862,7 @@ def generate_ai_notes(transcript: str, title: str, author: str, input_type: str 
 
     reason = "missing"
     if gemini_key:
-        md_text, model_name, problems = _try_gemini(gemini_prompt, gemini_key, using_user_key, formula_sheet, remaining)
+        md_text, model_name, problems = _try_gemini(gemini_prompt, gemini_key, using_user_key, remaining)
         if md_text:
             return notes(md_text), f"Google Gemini ({model_name}, {'your key' if using_user_key else 'Free Tier'})"
         reason = _summarize_problems(problems)

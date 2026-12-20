@@ -48,6 +48,8 @@ button, input, select, [tabindex="0"] { -webkit-tap-highlight-color: transparent
     margin: 0 auto;
     padding: clamp(20px, 4vw, 40px) clamp(12px, 3vw, 24px) 40px;
     display: grid;
+    /* minmax(0, …) stops a long formula from stretching the page wider than a phone screen */
+    grid-template-columns: minmax(0, 1fr);
     gap: 24px;
 }
 
@@ -427,7 +429,8 @@ button, input, select, [tabindex="0"] { -webkit-tap-highlight-color: transparent
 /* ============================================================
    LIVELY HERO
    ============================================================ */
-.hero { position: relative; isolation: isolate; padding: clamp(10px, 3vw, 26px) 12px 8px; }
+/* overflow-x: clip keeps the soft background glow from making phones scroll sideways */
+.hero { position: relative; isolation: isolate; overflow-x: clip; padding: clamp(10px, 3vw, 26px) 12px 8px; }
 .hero::before {
     content: ""; position: absolute; inset: -30px -10px auto; height: 330px; z-index: -1;
     background:
