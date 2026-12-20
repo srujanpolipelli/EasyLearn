@@ -502,8 +502,26 @@ def sample_transcript_for_ai(text: str, max_chars: int = 60000, chunks: int = 10
     return "\n\n[Source continues…]\n\n".join(selected)[:max_chars]
 
 
+FORMULA_REQUEST = re.compile(
+    r"\b(formulas?|formulae|equations?|identities|cheat\s*sheet|formula\s*sheet|derivations?)\b",
+    re.IGNORECASE,
+)
+
+
+def is_formula_request(title: str, input_type: str) -> bool:
+    """True when a topic asks for formulas, e.g. "matrix formulas" or "trigonometry identities"."""
+    return input_type == "topic" and bool(FORMULA_REQUEST.search(title))
+
+
+MATH_FORMAT_RULES = """- Write all math, formulas and notation as plain, readable text that a student can read directly. Never use LaTeX: no $ signs, no backslash commands such as \\log, \\frac or \\times, and no ^{} or _{} braces. Use Unicode symbols instead, for example: O((log N)³), O(n²), x² + y² = r², √x, a/b, a × b, a ÷ b, ≤, ≥, ≠, ≈, ±, π, θ, Δ, Σ, ∞, →, A⁻¹, H₂O, CO₂, 90°.
+- Write every matrix in row notation with double square brackets, for example [[4, 2], [1, 3]] for a 2×2 matrix (each inner bracket is one row). The app draws these as proper matrices. Never draw matrices with spaces, pipes or ASCII art.
+- Put each formula on its own bullet so it stands out."""
+
+
 def build_notes_prompt(content: str, title: str, author: str, input_type: str) -> str:
     """Create a grounded prompt whose size follows the amount of useful source material."""
+    if is_formula_request(title, input_type):
+        return build_formula_prompt(title).replace("{MATH_RULES}", MATH_FORMAT_RULES)
     is_topic = input_type == "topic"
     words = len(content.split())
     if is_topic:
@@ -578,15 +596,61 @@ Include 5-7 questions from basic recall to application.
 FORMATTING RULES
 - Use only #, ##, ### headings, bullet lists, numbered lists, **bold**, *italics*, and one > summary line.
 - Do not use tables or fenced code blocks.
-- Write all math, formulas and notation as plain, readable text that a student can read directly. Never use LaTeX: no $ signs, no backslash commands such as \\log, \\frac or \\times, and no ^{{}} or _{{}} braces. Use Unicode symbols instead, for example: O((log N)³), O(n²), x² + y² = r², √x, a/b, a × b, a ÷ b, ≤, ≥, ≠, ≈, ±, π, θ, Δ, Σ, ∞, →, H₂O, CO₂, 90°.
+{MATH_FORMAT_RULES}
 - When a formula has several parts, explain what each symbol means in words right after it.
 - Complete every applicable section and finish every sentence.
+"""
+
+
+def build_formula_prompt(title: str) -> str:
+    """A compact formula-sheet layout: formulas first, very little prose."""
+    return f"""You are an experienced teacher creating a clear, accurate formula sheet for a student.
+
+TOPIC: {title}
+
+GOAL
+The student wants the FORMULAS. Focus on the formulas themselves, not long explanations. Include every standard formula a student needs for this topic, grouped by sub-topic. Keep the words around each formula to one short line. Do not invent formulas; include only standard, well-established ones.
+
+OUTPUT FORMAT (Markdown only)
+# 📐 {title}
+
+## 📌 Overview
+> 1-2 sentences saying what these formulas are used for.
+
+## 📐 Formula Sheet
+### 1. Sub-topic name
+- **Formula name**: the formula — where each symbol means… (one short line), and when to use it.
+- **Next formula name**: the formula — short meaning.
+
+Repeat for every sub-topic (usually 3-6 groups). Put conditions on the same line, for example "only when det(A) ≠ 0".
+
+## 🧮 Quick Worked Examples
+- **Example 1**: a very short calculation that applies a key formula, showing the numbers step by step on one or two lines.
+Include 2-4 examples. Keep them short.
+
+## ⚠️ Common Mistakes
+- 2-4 short bullets about mistakes students make with these formulas.
+
+## 💡 Revision Tips
+- 2-4 short memory tips or patterns that help remember the formulas.
+
+FORMATTING RULES
+- Use only #, ##, ### headings, bullet lists, numbered lists, **bold**, *italics*, and one > summary line.
+- Do not use tables or fenced code blocks.
+{{MATH_RULES}}
+- Complete every section and finish every line.
 """
 
 
 def validate_ai_markdown(markdown: str) -> bool:
     """Reject empty, truncated, or template-like provider responses."""
     lower = markdown.lower()
+    if any(token in lower for token in ("[specific concept", "[term]", "as an ai language model")):
+        return False
+    if "formula sheet" in lower:
+        # Formula sheets are short by design and may end with a formula instead of a full stop.
+        return (markdown.lstrip().startswith("# ") and markdown.count("### ") >= 2
+                and "revision" in lower and len(markdown.split()) >= 120)
     has_structure = (
         markdown.lstrip().startswith("# ")
         and "executive summary" in lower
@@ -595,8 +659,6 @@ def validate_ai_markdown(markdown: str) -> bool:
         and markdown.count("### ") >= 3
     )
     if len(markdown.split()) < 250 or not has_structure:
-        return False
-    if any(token in lower for token in ("[specific concept", "[term]", "as an ai language model")):
         return False
     return markdown.rstrip().endswith((".", "!", "?"))
 

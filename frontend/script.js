@@ -490,10 +490,18 @@ function formatInlineMarkdown(text) {
     // Math written in LaTeX ($...$, $$...$$, \(...\), \[...\]) is shown as readable math.
     // It's pulled out first so "_" and "*" inside formulas aren't treated as italics.
     const math = [];
-    const keepMath = (tex, block) => {
-        math.push(`<span class="math${block ? " math-block" : ""}">${latexToReadable(tex)}</span>`);
+    const keepHTML = (html) => {
+        math.push(html);
         return `\u0001${math.length - 1}\u0001`;
     };
+    const keepMath = (tex, block) => keepHTML(`<span class="math${block ? " math-block" : ""}">${latexWithMatrices(tex)}</span>`);
+
+    // Matrices written as rows, e.g. [[4, 2], [1, 3]], are drawn as real matrices.
+    value = value.replace(MATRIX_LITERAL, (match) => {
+        const html = renderMatrixLiteral(match);
+        return html ? keepHTML(html) : match;
+    });
+
     value = value
         .replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => keepMath(tex, true))
         .replace(/\\\[([\s\S]+?)\\\]/g, (_, tex) => keepMath(tex, true))
@@ -530,6 +538,42 @@ const LATEX_SYMBOLS = {
 const LATEX_WORDS = ["log", "ln", "lg", "exp", "sin", "cos", "tan", "cot", "sec", "csc", "arcsin",
     "arccos", "arctan", "sinh", "cosh", "tanh", "lim", "max", "min", "sup", "inf", "det", "gcd",
     "mod", "bmod", "deg", "dim", "ker", "Pr", "arg"];
+
+// [[a, b], [c, d]]: an outer bracket holding one or more [row] brackets separated by commas.
+const MATRIX_LITERAL = /\[\s*\[[^\[\]\n]*\](?:\s*,\s*\[[^\[\]\n]*\])*\s*\]/g;
+// Each cell must look like math (numbers, letters, symbols), so ordinary bracketed text isn't drawn as a matrix.
+const MATRIX_CELL = /^[\w\s.+\-−*/×÷^√()′·α-ωΑ-Ω⁰-⁹₀-₉⁻⁺&#;]{1,30}$/u;
+
+/** Draw a matrix as a grid with brackets. rows: array of rows, each an array of cell HTML. */
+function matrixHTML(rows, bracket = "bracket") {
+    const body = rows.map((row) => `<span class="matrix-row">${row.map((cell) =>
+        `<span class="matrix-cell">${cell.trim().replace(/^-(?=[\w(])/, "−")}</span>`).join("")}</span>`).join("");
+    return `<span class="matrix ${bracket}" role="math"><span class="matrix-body">${body}</span></span>`;
+}
+
+/** Turn "[[4, 2], [1, 3]]" into a drawn matrix, or return "" if it doesn't look like one. */
+function renderMatrixLiteral(text) {
+    const rows = [...text.matchAll(/\[([^\[\]]*)\]/g)].map((m) => m[1].split(",").map((cell) => cell.trim()));
+    const columns = rows[0]?.length || 0;
+    const cells = rows.flat();
+    if (!rows.length || columns === 0 || rows.some((row) => row.length !== columns)) return "";
+    // Long words (5+ letters) mean ordinary bracketed text such as [[Page 3], [Slide 2]], not a matrix.
+    if (cells.length < 2 || cells.some((cell) => !cell || !MATRIX_CELL.test(cell) || /[A-Za-z]{5,}/.test(cell))) return "";
+    return matrixHTML(rows.map((row) => row.map((cell) => latexToReadable(cell))));
+}
+
+/** Like latexToReadable, but also draws \begin{pmatrix}…\end{pmatrix} style matrices. */
+function latexWithMatrices(tex) {
+    const drawn = [];
+    const brackets = { p: "paren", b: "bracket", B: "brace", v: "vbar", V: "vbar", "": "bracket" };
+    const withSlots = tex.replace(/\\begin\{([pbBvV]?)matrix\}([\s\S]*?)\\end\{\1matrix\}/g, (_, kind, inner) => {
+        const rows = inner.split(/\\\\/).map((row) => row.trim()).filter(Boolean)
+            .map((row) => row.split(/&amp;|&/).map((cell) => latexToReadable(cell)));
+        drawn.push(matrixHTML(rows, brackets[kind]));
+        return `\u0002${drawn.length - 1}\u0002`;
+    });
+    return latexToReadable(withSlots).replace(/\u0002(\d+)\u0002/g, (_, i) => drawn[Number(i)]);
+}
 
 /** Convert common LaTeX into readable text with real symbols, fractions, superscripts and subscripts. */
 function latexToReadable(tex) {
