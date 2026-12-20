@@ -503,30 +503,50 @@ def sample_transcript_for_ai(text: str, max_chars: int = 60000, chunks: int = 10
 
 
 FORMULA_REQUEST = re.compile(
-    r"\b(formulas?|formulae|equations?|identities|cheat\s*sheet|formula\s*sheet|derivations?)\b",
+    r"\b(formulas?|formulae|equations?|identities|cheat\s*sheet|formula\s*sheet|derivations?|standard\s+results)\b",
     re.IGNORECASE,
 )
 
+# Short course names students often type, expanded so the AI knows exactly which subject is meant.
+# The first matching alias wins, so "ODE & VC" isn't also expanded as plain "ODE".
+SUBJECT_ALIASES = [
+    (re.compile(r"\bODE?\s*(?:&|and)?\s*VC\b", re.IGNORECASE), "Ordinary Differential Equations and Vector Calculus"),
+    (re.compile(r"\bPDEs?\b", re.IGNORECASE), "Partial Differential Equations"),
+    (re.compile(r"\bODEs?\b", re.IGNORECASE), "Ordinary Differential Equations"),
+]
+
+
+def expand_subject(title: str) -> str:
+    """Add the full subject name after a known abbreviation, e.g. "ODVC formulas" -> "... (Ordinary ...)"."""
+    for pattern, full_name in SUBJECT_ALIASES:
+        if pattern.search(title):
+            return title if full_name.lower() in title.lower() else f"{title} ({full_name})"
+    return title
+
 
 def is_formula_request(title: str, input_type: str) -> bool:
-    """True when a topic asks for formulas, e.g. "matrix formulas" or "trigonometry identities"."""
+    """True when a topic asks for formulas, e.g. "integration formulas" or "trigonometry identities"."""
     return input_type == "topic" and bool(FORMULA_REQUEST.search(title))
 
 
-MATH_FORMAT_RULES = """- Write all math, formulas and notation as plain, readable text that a student can read directly. Never use LaTeX: no $ signs, no backslash commands such as \\log, \\frac or \\times, and no ^{} or _{} braces. Use Unicode symbols instead, for example: O((log N)³), O(n²), x² + y² = r², √x, a/b, a × b, a ÷ b, ≤, ≥, ≠, ≈, ±, π, θ, Δ, Σ, ∞, →, A⁻¹, H₂O, CO₂, 90°.
-- Write every matrix in row notation with double square brackets, for example [[4, 2], [1, 3]] for a 2×2 matrix (each inner bracket is one row). The app draws these as proper matrices. Never draw matrices with spaces, pipes or ASCII art.
-- Put each formula on its own bullet so it stands out."""
+# The website typesets LaTeX with KaTeX, so formulas look like a printed textbook.
+MATH_FORMAT_RULES = """- Write EVERY formula, equation and mathematical expression in LaTeX so the website can typeset it like a textbook: inline math inside single dollar signs, for example $\\sin^2\\theta + \\cos^2\\theta = 1$, and important stand-alone formulas inside double dollar signs, for example $$\\int_a^b f(x)\\,dx = F(b) - F(a)$$.
+- Use standard LaTeX notation: \\frac{a}{b}, \\sqrt{x}, x^{2}, a_{n}, \\int, \\iint, \\iiint, \\oint, \\sum_{n=1}^{\\infty}, \\prod, \\lim_{x \\to 0}, \\frac{dy}{dx}, \\frac{d^2y}{dx^2}, \\frac{\\partial f}{\\partial x}, \\vec{F}, \\hat{i}, \\nabla f, \\nabla \\cdot \\vec{F}, \\nabla \\times \\vec{F}, \\mathcal{L}\\{f(t)\\}, \\binom{n}{r}, \\log, \\sin, \\theta, \\alpha, \\pi, \\infty, \\le, \\ge, \\ne, \\approx, \\pm, \\times, \\cdot.
+- Write matrices as \\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix} and determinants as \\begin{vmatrix} a & b \\\\ c & d \\end{vmatrix}. Write piecewise functions with \\begin{cases} … \\end{cases}.
+- Never write LaTeX commands outside dollar signs, and never use a dollar sign for money (write "USD 5" or "Rs. 5" instead).
+- Keep each important formula on its own bullet or line so it stands out, and state conditions next to it (for example "where $n \\ne -1$" or "$+\\,C$")."""
 
 
 def build_notes_prompt(content: str, title: str, author: str, input_type: str) -> str:
     """Create a grounded prompt whose size follows the amount of useful source material."""
+    subject = expand_subject(title) if input_type == "topic" else title
     if is_formula_request(title, input_type):
-        return build_formula_prompt(title).replace("{MATH_RULES}", MATH_FORMAT_RULES)
+        return build_formula_prompt(title, subject).replace("{MATH_RULES}", MATH_FORMAT_RULES)
     is_topic = input_type == "topic"
     words = len(content.split())
     if is_topic:
         section_guidance = "Create 5-7 focused sections."
-        source_block = f"""TOPIC: {title}
+        source_block = f"""TOPIC: {subject}
 
 Use accurate, well-established educational knowledge. Begin with the foundations, then explain how the topic works, why it matters, and practical examples. If the topic is broad, cover the concepts a student is most likely to need first."""
         grounding_rules = "Do not invent statistics, dates, formulas, quotations, or disputed claims. If uncertain, leave the detail out."
@@ -576,9 +596,13 @@ Include only useful terms that the student needs. Do not manufacture a fixed num
 - **How it works**: Mechanism, process, or ordered steps when applicable.
 - **Important detail**: Exact facts, rules, conditions, formula, or evidence.
 - **Why it matters**: Significance or application.
-- 💡 *Example*: Include only when useful and accurate.
+- 💡 *Example*: Include only when useful and accurate. For calculations, show each step on its own line.
 
 Repeat concept sections as needed according to the guidance above.
+
+## 📐 Key Formulas
+- **Formula name**: the formula, then one short line on what it means and when to use it.
+Include this section only when the topic or source uses formulas (mathematics, physics, chemistry, engineering, statistics, finance, computing). List every important formula. Omit the section for non-mathematical material.
 
 ## 🔗 Connections & Comparisons
 - Include 2-4 useful relationships or comparisons only when supported. If none are useful, omit this section.
@@ -602,14 +626,14 @@ FORMATTING RULES
 """
 
 
-def build_formula_prompt(title: str) -> str:
+def build_formula_prompt(title: str, subject: str) -> str:
     """A compact formula-sheet layout: formulas first, very little prose."""
-    return f"""You are an experienced teacher creating a clear, accurate formula sheet for a student.
+    return f"""You are an experienced mathematics and science teacher creating a complete, accurate formula sheet for a student.
 
-TOPIC: {title}
+TOPIC: {subject}
 
 GOAL
-The student wants the FORMULAS. Focus on the formulas themselves, not long explanations. Include every standard formula a student needs for this topic, grouped by sub-topic. Keep the words around each formula to one short line. Do not invent formulas; include only standard, well-established ones.
+The student wants the FORMULAS. Focus on the formulas themselves, not long explanations. Cover every standard formula, identity, rule and result a student needs for this topic at school and undergraduate (including engineering) level, grouped into clear sub-topics. For example, integration needs basic integrals, standard forms, substitution, integration by parts, partial fractions, definite-integral properties and applications; ODE and vector calculus needs first-order methods, linear equations with constant coefficients, gradient, divergence, curl, line/surface/volume integrals and the Green, Stokes and Gauss theorems. Keep the words around each formula to one short line. Include only standard, well-established results; never invent a formula.
 
 OUTPUT FORMAT (Markdown only)
 # 📐 {title}
@@ -619,13 +643,13 @@ OUTPUT FORMAT (Markdown only)
 
 ## 📐 Formula Sheet
 ### 1. Sub-topic name
-- **Formula name**: the formula — where each symbol means… (one short line), and when to use it.
-- **Next formula name**: the formula — short meaning.
+- **Formula name**: $$the formula$$ where each symbol means… (one short line), and when to use it.
+- **Next formula name**: $the formula$ — short meaning and any condition.
 
-Repeat for every sub-topic (usually 3-6 groups). Put conditions on the same line, for example "only when det(A) ≠ 0".
+Repeat for every sub-topic (usually 4-8 groups). Put conditions on the same line, for example "valid only when $\\det(A) \\ne 0$".
 
 ## 🧮 Quick Worked Examples
-- **Example 1**: a very short calculation that applies a key formula, showing the numbers step by step on one or two lines.
+- **Example 1**: a short calculation that applies a key formula, with each step shown in math.
 Include 2-4 examples. Keep them short.
 
 ## ⚠️ Common Mistakes
@@ -660,16 +684,38 @@ def validate_ai_markdown(markdown: str) -> bool:
     )
     if len(markdown.split()) < 250 or not has_structure:
         return False
-    return markdown.rstrip().endswith((".", "!", "?"))
+    # A complete answer ends with punctuation or with a closing math/bracket character.
+    return markdown.rstrip().endswith((".", "!", "?", "$", ")", "]", "*"))
 
 
 class UserKeyError(Exception):
     """The visitor's own Gemini key failed. The message is shown to the visitor and never contains the key."""
 
+    def __init__(self, message: str, code: str):
+        super().__init__(message)
+        self.code = code
 
-# Google issues older standard keys ("AIza...") and newer auth keys ("AQ...." with dots).
+
+USER_KEY_MESSAGES = {
+    "auth": ("Google rejected your Gemini API key. If you created it in the last minute, wait about a minute "
+             "for it to activate and try again. Otherwise check that you copied the whole key."),
+    "quota": ("Your Gemini API key has used up its free limit for now. The limit is shared by every key in the "
+              "same Google Cloud project, so a new key in the same project won't help. Create the key in a new "
+              "project in Google AI Studio, wait for the limit to reset, or clear the field to use EasyLearn's "
+              "shared key."),
+    "busy": "Google's AI servers are very busy right now and didn't finish in time. Please try again in a minute.",
+    "invalid": "Google returned incomplete notes. Please try again.",
+    "error": "EasyLearn couldn't reach Google Gemini with your key. Please try again.",
+}
+
+# Google Cloud project keys: older standard keys ("AIza...") and newer auth keys ("AQ...." with dots).
 # Both contain only letters, digits, ".", "-" and "_". Anything else is rejected before use.
 USER_KEY_PATTERN = re.compile(r"[A-Za-z0-9._\-]{20,300}")
+
+# Tried in order. Each model has its own free-tier quota, so a later model can still answer when an
+# earlier one is out of quota or overloaded. gemini-3.5-flash wrote full notes in about 25-35 s in
+# testing; the "lite" model is faster and is the second choice; gemini-3.8-flash was slower (>80 s).
+DEFAULT_GEMINI_MODELS = "gemini-3.5-flash,gemini-3.5-flash-lite,gemini-flash-latest,gemini-3.8-flash"
 
 
 def _redact(text: str, secret: str) -> str:
@@ -677,15 +723,110 @@ def _redact(text: str, secret: str) -> str:
     return text.replace(secret, "[redacted]") if secret else text
 
 
+def _summarize_problems(problems: list[str]) -> str:
+    """Pick the most useful reason to show when every attempt failed."""
+    if not problems:
+        return "error"
+    if "auth" in problems:
+        return "auth"
+    if "quota" in problems and all(p in ("quota", "model") for p in problems):
+        return "quota"
+    if any(p in ("busy", "timeout") for p in problems):
+        return "busy"
+    if "quota" in problems:
+        return "quota"
+    if "invalid" in problems:
+        return "invalid"
+    return "error"
+
+
+def _try_gemini(prompt: str, gemini_key: str, using_user_key: bool, formula_sheet: bool,
+                remaining) -> tuple[str | None, str, list[str]]:
+    """Try each Gemini model in turn. Returns (markdown, model_name, problems)."""
+    problems: list[str] = []
+    models = [m.strip() for m in os.environ.get("GEMINI_MODELS", DEFAULT_GEMINI_MODELS).split(",") if m.strip()]
+    who = "visitor key" if using_user_key else "site key"
+    for index, model_name in enumerate(models):
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
+        payload = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            # Low thinking: the model spends less time reasoning before it writes, which is most of
+            # the waiting time. Note-writing doesn't need deep reasoning.
+            "generationConfig": {"maxOutputTokens": 8192 if formula_sheet else 6144, "temperature": 0.3,
+                                 "thinkingConfig": {"thinkingLevel": "low"}},
+        }
+        retried_busy = retried_auth = False
+        while True:
+            timeout = remaining(75 if index == 0 else 60)
+            if timeout < 15:
+                return None, "", problems + ["timeout"]
+            try:
+                # The key goes in a header so it never appears in URLs or error logs.
+                res = requests.post(url, json=payload, headers={"x-goog-api-key": gemini_key},
+                                    timeout=(10, timeout))
+            except requests.Timeout:
+                print(f"Gemini {model_name} ({who}): timed out, trying the next model")
+                problems.append("timeout")
+                break
+            except requests.RequestException as exc:
+                print(f"Gemini {model_name} ({who}): network error {type(exc).__name__}")
+                problems.append("busy")
+                break
+
+            status = res.status_code
+            text_lower = res.text.lower()
+            if status == 400 and "think" in text_lower and "thinkingConfig" in payload["generationConfig"]:
+                payload["generationConfig"].pop("thinkingConfig")  # This model doesn't accept the setting.
+                continue
+            if status == 200:
+                try:
+                    parts = res.json()["candidates"][0]["content"]["parts"]
+                    md_text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+                except (KeyError, IndexError, ValueError, TypeError):
+                    md_text = ""
+                if validate_ai_markdown(md_text):
+                    return md_text, model_name, problems
+                print(f"Gemini {model_name} ({who}): incomplete answer ({len(md_text)} chars), trying the next model")
+                problems.append("invalid")
+                break
+
+            print(f"Gemini {model_name} ({who}): HTTP {status} - {_redact(res.text[:200], gemini_key)}")
+            if status in (401, 403) or (status == 400 and ("api key" in text_lower or "api_key" in text_lower)):
+                if status == 401 and not retried_auth and remaining(60) > 40:
+                    # Newly created auth keys can take up to a minute to activate, so wait once and retry.
+                    retried_auth = True
+                    time.sleep(10)
+                    continue
+                return None, "", problems + ["auth"]  # A key problem affects every model, so stop here.
+            if status == 404:
+                problems.append("model")  # This model isn't available to this key.
+                break
+            if status == 429:
+                problems.append("quota")  # Each model has its own free quota, so try the next one.
+                break
+            if status in (500, 502, 503, 504):
+                if not retried_busy and remaining(60) > 40:
+                    retried_busy = True
+                    time.sleep(3)
+                    continue
+                problems.append("busy")
+                break
+            problems.append("error")
+            break
+    return None, "", problems
+
+
 def generate_ai_notes(transcript: str, title: str, author: str, input_type: str = "",
                       user_key: str = "") -> tuple[dict | None, str]:
     """
-    Attempts to generate detailed study notes using AI:
+    Generate study notes with AI:
     1. Google Gemini, with the visitor's own key if they gave one, otherwise the site's GEMINI_API_KEY.
-       A visitor's key is used only for this request and is never stored or logged.
+       Several models are tried in turn. A visitor's key is used only for this request and never stored.
     2. Pollinations AI (keyless), only when the visitor did not give their own key.
-    Returns (notes_data, source_name) or (None, ""). Raises UserKeyError if the visitor's key fails.
+    Returns (notes_data, source_name) on success, or (None, reason) where reason is one of
+    "auth", "quota", "busy", "invalid", "error" or "missing". Raises UserKeyError if the visitor's key fails.
     """
+    formula_sheet = is_formula_request(title, input_type)
     gemini_prompt = build_notes_prompt(sample_transcript_for_ai(transcript, max_chars=100000), title, author, input_type)
     prompt = build_notes_prompt(sample_transcript_for_ai(transcript, max_chars=16000), title, author, input_type)
 
@@ -694,123 +835,82 @@ def generate_ai_notes(transcript: str, title: str, author: str, input_type: str 
     def remaining(cap: float) -> float:
         return min(cap, deadline - time.monotonic())
 
-    # 1. Try Google Gemini: the visitor's key first if given, otherwise the site's key
+    def notes(md_text: str) -> dict:
+        return {"title": title, "author": author, "markdown": md_text, "sections": []}
+
     user_key = (user_key or "").strip()
     using_user_key = bool(user_key)
     gemini_key = user_key or os.environ.get("GEMINI_API_KEY", "").strip()
-    key_label = "your key" if using_user_key else "Free Tier"
-    last_problem = ""
+
+    reason = "missing"
     if gemini_key:
-        models = [m.strip() for m in os.environ.get(
-            "GEMINI_MODELS", "gemini-3.5-flash"
-        ).split(",") if m.strip()]
-        for model_name in models:
-            timeout = remaining(110)
-            if timeout < 20:
-                break
-            try:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
-                payload = {
-                    "contents": [{"parts": [{"text": gemini_prompt}]}],
-                    # Low thinking: the model spends far less time reasoning before it writes,
-                    # which is most of the waiting time. Note-writing doesn't need deep reasoning.
-                    "generationConfig": {"maxOutputTokens": 6144, "temperature": 0.3,
-                                         "thinkingConfig": {"thinkingLevel": "low"}},
-                }
-                # Send the key as a header so it never appears in URLs or error logs.
-                res = requests.post(url, json=payload, headers={"x-goog-api-key": gemini_key}, timeout=(10, timeout))
-                if res.status_code == 400 and "think" in res.text.lower():
-                    # This model doesn't accept the thinking setting; retry with default settings.
-                    payload["generationConfig"].pop("thinkingConfig")
-                    timeout = remaining(110)
-                    if timeout < 20:
-                        break
-                    res = requests.post(url, json=payload, headers={"x-goog-api-key": gemini_key}, timeout=(10, timeout))
-                if res.status_code == 200:
-                    data = res.json()
-                    parts = data["candidates"][0]["content"]["parts"]
-                    # Skip "thought" parts some models return; join the actual answer text.
-                    md_text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
-                    if not validate_ai_markdown(md_text):
-                        print(f"Gemini {model_name} notice: incomplete or invalid response ({len(md_text)} chars)")
-                        continue
-                    return {
-                        "title": title,
-                        "author": author,
-                        "markdown": md_text,
-                        "sections": []
-                    }, f"Google Gemini ({model_name}, {key_label})"
-                else:
-                    error_text = res.text.lower()
-                    print(f"Gemini {model_name} notice ({'visitor key' if using_user_key else 'site key'}): "
-                          f"HTTP {res.status_code} - {_redact(res.text[:200], gemini_key)}")
-                    if using_user_key:
-                        if res.status_code in (401, 403) or (
-                                res.status_code == 400 and ("api key" in error_text or "api_key" in error_text)):
-                            raise UserKeyError(
-                                "Google rejected your Gemini API key. If you just created it, wait about a "
-                                "minute (new keys take time to activate) and try again. Otherwise check that "
-                                "you copied the whole key, or clear the key field to use EasyLearn's shared key.")
-                        if res.status_code == 429:
-                            raise UserKeyError(
-                                "Your Gemini API key has reached its usage limit. Wait a little and try again, "
-                                "or clear the key field to use EasyLearn's shared key.")
-                    last_problem = "error"
-            except requests.Timeout:
-                print(f"Gemini {model_name} notice: timed out, trying next model")
-                last_problem = "timeout"
-            except UserKeyError:
-                raise
-            except Exception as e:
-                print(f"Gemini {model_name} notice: {type(e).__name__}")
-                last_problem = "error"
+        md_text, model_name, problems = _try_gemini(gemini_prompt, gemini_key, using_user_key, formula_sheet, remaining)
+        if md_text:
+            return notes(md_text), f"Google Gemini ({model_name}, {'your key' if using_user_key else 'Free Tier'})"
+        reason = _summarize_problems(problems)
 
     if using_user_key:
         # Don't silently switch to the site's key or send the visitor's material to another service.
-        if last_problem == "timeout":
-            raise UserKeyError("Google Gemini took too long to answer with your key. Please try again.")
-        raise UserKeyError("Google Gemini couldn't create complete notes with your key. Please try again.")
+        raise UserKeyError(USER_KEY_MESSAGES.get(reason, USER_KEY_MESSAGES["error"]), f"user_key_{reason}")
 
-    # 2. Try Pollinations AI (free, no key needed) with whatever time budget is left
-    timeout = remaining(40)
+    # 2. Pollinations AI (free, no key needed) with whatever time budget is left
+    timeout = remaining(45)
     if timeout < 15:
-        return None, ""
+        return None, reason
     try:
         response = requests.post(
             "https://text.pollinations.ai/",
             json={
                 "messages": [
-                    {"role": "system", "content": "You are a professional educational tutor creating clean handwritten study notes."},
+                    {"role": "system", "content": "You are a professional educational tutor creating clean study notes."},
                     {"role": "user", "content": prompt}
                 ],
                 "model": "openai",
                 "temperature": 0.3
             },
             headers={"Content-Type": "application/json"},
-            timeout=timeout
+            timeout=(10, timeout)
         )
-        if response.status_code == 200 and validate_ai_markdown(response.text.strip()):
-            md_text = response.text.strip()
+        md_text = response.text.strip()
+        if response.status_code == 200 and validate_ai_markdown(md_text):
             # Clean out any Pollinations promotional footer
             md_text = re.sub(r'---\s*(\*\*Support Pollinations|\*\*Ad\*\*).*', '', md_text, flags=re.DOTALL | re.IGNORECASE).strip()
-            return {
-                "title": title,
-                "author": author,
-                "markdown": md_text,
-                "sections": []
-            }, "Pollinations Free AI"
-        print(f"Pollinations notice: HTTP {response.status_code}, valid={validate_ai_markdown(response.text.strip())}")
+            return notes(md_text), "Pollinations Free AI"
+        print(f"Pollinations notice: HTTP {response.status_code}, valid={validate_ai_markdown(md_text)}")
     except Exception as e:
-        print(f"Pollinations notice (switching to Smart NLP): {e}")
+        print(f"Pollinations notice: {type(e).__name__}")
 
-    return None, ""
+    return None, reason
+
+
+# What visitors see when the shared key can't produce notes. "code" lets the page offer the right action.
+SHARED_AI_PROBLEMS = {
+    "quota": ("shared_quota",
+              "EasyLearn's shared AI key has reached Google's free limit for now. To continue right away, "
+              "add your own free Gemini key below. It takes about two minutes and the steps are shown there."),
+    "auth": ("shared_key_unavailable",
+             "EasyLearn's shared AI key isn't working right now. You can continue by adding your own free "
+             "Gemini key below (the steps are shown there)."),
+    "missing": ("shared_key_unavailable",
+                "EasyLearn's shared AI key isn't set up. You can continue by adding your own free Gemini key "
+                "below (the steps are shown there)."),
+    "busy": ("ai_busy",
+             "Google's AI servers are very busy right now and didn't finish in time. Please try again in a "
+             "minute, or add your own free Gemini key below."),
+}
+
+
+def shared_ai_problem(reason: str) -> tuple[str, str]:
+    return SHARED_AI_PROBLEMS.get(reason, (
+        "ai_busy", "The AI service couldn't create complete notes right now. Please try again in a minute."))
+
 
 @app.get("/api/status")
 def status():
     return {
         "status": "online",
         "app": "EasyLearn - Topics and Documents to Study Notes",
-        "version": "3.0.0"
+        "version": "3.1.0"
     }
 
 @app.get("/health")
@@ -897,15 +997,16 @@ def generate_notes(
     try:
         notes_data, source = generate_ai_notes(transcript, title, author, input_type, user_key=user_key)
     except UserKeyError as exc:
-        return {"success": False, "message": str(exc)}
+        return {"success": False, "message": str(exc), "error_code": exc.code}
+    ai_notice = ""
     if not notes_data or not notes_data.get("markdown"):
+        code, message = shared_ai_problem(source)
         if input_type == "topic":
-            return {
-                "success": False,
-                "message": "The AI service is busy and could not create accurate topic notes right now. Please wait a minute and try again."
-            }
+            # A topic name alone has no text to build offline notes from, so explain what to do instead.
+            return {"success": False, "message": message, "error_code": code}
         notes_data = synthesize_smart_notes(transcript, title, author)
         source = "Smart NLP Synthesizer"
+        ai_notice = message
 
     return {
         "success": True,
@@ -921,6 +1022,7 @@ def generate_notes(
         "sections": notes_data.get("sections", []),
         "takeaways": notes_data.get("takeaways", []),
         "raw_transcript": transcript[:60_000],
+        "ai_notice": ai_notice,
     }
 
 

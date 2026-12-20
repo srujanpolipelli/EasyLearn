@@ -31,10 +31,14 @@ The app works on phones, tablets and laptops. Finished notes can be copied, prin
   - common mistakes
   - revision takeaways
   - self-test questions with answers
+- **Formula sheets:** add "formulas" to any topic (for example "Integration formulas" or "ODVC formulas") to get a compact sheet of standard formulas grouped by sub-topic, with short worked examples.
+- **Textbook-quality math:** formulas are typeset with KaTeX, so fractions, integrals, limits, sums, vectors, matrices and determinants display exactly as in a printed book.
+- **Built-in guide:** a "How to use" page explains every feature, how to get a free API key, and how to fix common problems.
 - **Notebook styling:** four handwriting fonts and optional ruled lines.
 - **Export options:** copy to clipboard, print, or download a PDF that keeps the ruled-paper look.
 - **Bring your own API key:** visitors can use their own Gemini key for their own usage limit. The key is handled securely and never saved.
-- **Reliable fallbacks:** if the main AI service is busy, EasyLearn tries a second service, and for documents it can still produce notes offline.
+- **Reliable generation:** EasyLearn tries several Gemini models in turn (each has its own free limit), retries briefly when Google is overloaded or a brand-new key is still activating, and then tries a second AI service. Documents can still get notes offline.
+- **Clear error messages:** when something fails, the page says why (shared limit reached, servers busy, key rejected) and offers the right next step, such as adding your own key or trying again.
 - **Accessible design:** keyboard navigation, screen-reader announcements and support for reduced motion.
 
 ## Supported files
@@ -54,9 +58,10 @@ The maximum file size is **3 MB**. Older `.doc` and `.ppt` files should be saved
 ## How it works
 
 1. **Extract:** the server reads the file and keeps its structure: pages, slides, headings, tables, sheets and rows.
-2. **Generate:** Google Gemini writes the notes, following rules that keep facts, numbers and steps true to the source.
+2. **Generate:** Google Gemini writes the notes, following rules that keep facts, numbers and steps true to the source. Formulas are written in LaTeX and typeset in the browser with KaTeX.
 3. **Check:** each AI answer is checked for completeness. Short or cut-off answers are rejected.
 4. **Fall back:**
+   - If one Gemini model is out of quota, overloaded or slow, the next model is tried.
    - If Gemini is unavailable, Pollinations AI is tried next.
    - If both are unavailable, documents still get notes built only from sentences in the source.
    - Topics show a clear "please try again" message instead of inaccurate filler.
@@ -69,6 +74,7 @@ The maximum file size is **3 MB**. Older `.doc` and `.ppt` files should be saved
 | AI | Google Gemini API, with Pollinations AI as a backup |
 | Document reading | PyPDF2, python-docx, python-pptx, openpyxl, Python standard library |
 | Frontend | HTML, CSS and plain JavaScript (no framework) |
+| Math typesetting | KaTeX 0.19.1 (bundled in `frontend/vendor/katex`) |
 | PDF export | html2pdf.js |
 
 ## Getting started
@@ -135,7 +141,7 @@ All settings are optional and are read from `.env` or from your hosting provider
 | Variable | Description | Default |
 |---|---|---|
 | `GEMINI_API_KEY` | Google Gemini API key used for notes | none |
-| `GEMINI_MODELS` | Comma-separated Gemini models to try, in order | `gemini-3.5-flash` |
+| `GEMINI_MODELS` | Comma-separated Gemini models to try, in order | `gemini-3.5-flash,gemini-3.5-flash-lite,gemini-flash-latest,gemini-3.8-flash` |
 | `AI_TIME_BUDGET` | Maximum seconds spent on AI before falling back | `160` |
 | `MAX_UPLOAD_MB` | Maximum upload size in MB (capped at 3.2) | `3` |
 | `ALLOWED_ORIGINS` | Allowed website origins, only needed if the frontend is hosted separately | `*` |
@@ -144,8 +150,11 @@ All settings are optional and are read from `.env` or from your hosting provider
 
 Visitors can open **🔑 Use your own Gemini API key** on the page and paste their key. This gives them their own usage limit, so they aren't affected when the shared key is busy.
 
+- The key panel shows step-by-step instructions for creating a free key in [Google AI Studio](https://aistudio.google.com/apikey).
 - If the field is empty, the site's own key is used.
 - If a visitor's key is wrong or has reached its limit, they see a clear message. The app doesn't switch to another key or service without telling them.
+- Google's free limit belongs to the Google Cloud project, not the key. A new key in the same project shares the same limit, so a fresh limit needs a key in a new project.
+- New keys can take up to a minute to activate. EasyLearn waits briefly and retries once if a key is rejected straight away.
 
 ## Privacy and security
 
@@ -162,9 +171,11 @@ Visitors can open **🔑 Use your own Gemini API key** on the page and paste the
 EasyLearn/
 ├── main.py              # FastAPI app: API, document readers, AI logic; also serves the website
 ├── frontend/
-│   ├── index.html       # Page layout
+│   ├── index.html       # Main page: create notes
+│   ├── how-to-use.html  # User guide
 │   ├── style.css        # Responsive styles and notebook design
-│   └── script.js        # Uploads, requests, rendering and PDF export
+│   ├── script.js        # Uploads, requests, rendering, math and PDF export
+│   └── vendor/katex/    # KaTeX math typesetting library (MIT license)
 ├── requirements.txt     # Python dependencies
 ├── .python-version      # Python version used for hosting
 ├── render.yaml          # Optional hosting configuration
@@ -212,7 +223,18 @@ EasyLearn/
 }
 ```
 
-When `success` is `false`, the `message` field explains what went wrong.
+When `success` is `false`, the `message` field explains what went wrong, and `error_code` says what kind of problem it was:
+
+| `error_code` | Meaning |
+|---|---|
+| `shared_quota` | The site's key has reached Google's free limit |
+| `shared_key_unavailable` | The site's key is missing or rejected |
+| `ai_busy` | Google's servers were overloaded or too slow |
+| `user_key_auth` | The visitor's key was rejected |
+| `user_key_quota` | The visitor's key has reached its free limit |
+| `user_key_busy`, `user_key_invalid`, `user_key_error` | Other problems while using the visitor's key |
+
+When document notes are built offline because the AI was unavailable, `ai_notice` explains why.
 
 ## Limitations
 

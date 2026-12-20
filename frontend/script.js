@@ -109,6 +109,14 @@ window.addEventListener("DOMContentLoaded", () => {
     // Wipe the key when the page is closed, refreshed, or stored in the back/forward cache.
     window.addEventListener("pagehide", () => { keyInput.value = ""; });
 
+    // Links from the "How to use" page can pre-fill a topic (?topic=...) or open the key panel (#apiKeyPanel).
+    const presetTopic = new URLSearchParams(location.search).get("topic");
+    if (presetTopic) {
+        $("topicInput").value = presetTopic.slice(0, 150);
+        updateGenerateButtons();
+    }
+    if (location.hash === "#apiKeyPanel") openApiKeyPanel();
+
     updateGenerateButtons();
 });
 
@@ -333,7 +341,9 @@ async function generateNotes() {
         }
         if (!response.ok || !data.success) {
             const detail = Array.isArray(data.detail) ? "The request was not valid." : data.detail;
-            throw new Error(data.message || detail || "The notes could not be generated.");
+            const failure = new Error(data.message || detail || "The notes could not be generated.");
+            failure.code = data.error_code || "";
+            throw failure;
         }
 
         currentNotesData = data;
@@ -346,7 +356,7 @@ async function generateNotes() {
         } else if (API_BASE === LOCAL_API && error instanceof TypeError) {
             renderError("Could not connect to EasyLearn on port 8000. Start the server in VS Code, then try again.");
         } else {
-            renderError(error.message || "Could not connect to the service. Check your internet connection and try again.");
+            renderError(error.message || "Could not connect to the service. Check your internet connection and try again.", error.code || "");
         }
     } finally {
         clearTimeout(abortTimer);
@@ -386,7 +396,7 @@ function renderNotes(data) {
     const inputIcon = data.input_type === "topic" ? "📝" : "📄";
     const inputLabel = data.input_type === "topic" ? "Topic" : "Document";
     const basicWarning = (data.source || "").includes("Smart NLP")
-        ? `<div class="source-warning">⚠️ The AI service was unavailable, so EasyLearn created basic extractive notes. Try again later for a more detailed explanation.</div>` : "";
+        ? `<div class="source-warning">⚠️ These are basic notes built from your document's own sentences, because the AI wasn't available. ${escapeHTML(data.ai_notice || "Try again later for a more detailed explanation.")}</div>` : "";
 
     $("result").innerHTML = `
         <section class="source-card" aria-label="Notes source">
@@ -447,7 +457,13 @@ function renderNotes(data) {
 
 function parseMarkdownToNotesHTML(markdown) {
     if (!markdown.trim()) return "<p>No notes content is available.</p>";
-    const lines = markdown.split("\n");
+    // Display formulas often span several lines ($$ on its own line). Join each one onto a single
+    // line so the line-by-line parser below keeps the formula together.
+    const joinLines = (inner) => inner.replace(/\s*\n\s*/g, " ").trim();
+    const prepared = markdown
+        .replace(/\$\$([\s\S]+?)\$\$/g, (_, inner) => `$$${joinLines(inner)}$$`)
+        .replace(/\\\[([\s\S]+?)\\\]/g, (_, inner) => `\\[${joinLines(inner)}\\]`);
+    const lines = prepared.split("\n");
     let html = "";
     let listType = null;
     const closeList = () => {
@@ -483,38 +499,53 @@ function parseMarkdownToNotesHTML(markdown) {
 }
 
 function formatInlineMarkdown(text) {
-    let value = escapeHTML(text);
-    const code = [];
-    value = value.replace(/`([^`]+)`/g, (_, content) => { code.push(`<code class="inline-code">${content}</code>`); return `\u0000${code.length - 1}\u0000`; });
-
-    // Math written in LaTeX ($...$, $$...$$, \(...\), \[...\]) is shown as readable math.
-    // It's pulled out first so "_" and "*" inside formulas aren't treated as italics.
-    const math = [];
-    const keepHTML = (html) => {
-        math.push(html);
-        return `\u0001${math.length - 1}\u0001`;
+    // Code and math are taken out first (before HTML escaping), so "$", "*" and "_" inside them
+    // aren't treated as formatting. Each piece is replaced by a placeholder and put back at the end.
+    const slots = [];
+    const keep = (html) => {
+        slots.push(html);
+        return `\u0001${slots.length - 1}\u0001`;
     };
-    const keepMath = (tex, block) => keepHTML(`<span class="math${block ? " math-block" : ""}">${latexWithMatrices(tex)}</span>`);
+    let value = String(text || "");
+
+    value = value.replace(/`([^`]+)`/g, (_, content) => keep(`<code class="inline-code">${escapeHTML(content)}</code>`));
+
+    // LaTeX math ($...$, $$...$$, \(...\), \[...\]) is typeset like a textbook.
+    value = value
+        .replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => keep(renderMath(tex, true)))
+        .replace(/\\\[([\s\S]+?)\\\]/g, (_, tex) => keep(renderMath(tex, true)))
+        .replace(/\\\(([\s\S]+?)\\\)/g, (_, tex) => keep(renderMath(tex, false)))
+        // Single $...$: no space just inside the dollars and no digit right after the closing one,
+        // so prices like "$5 and $10" are left alone.
+        .replace(/\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\d)/g, (_, tex) => keep(renderMath(tex, false)));
 
     // Matrices written as rows, e.g. [[4, 2], [1, 3]], are drawn as real matrices.
     value = value.replace(MATRIX_LITERAL, (match) => {
         const html = renderMatrixLiteral(match);
-        return html ? keepHTML(html) : match;
+        return html ? keep(html) : match;
     });
 
-    value = value
-        .replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => keepMath(tex, true))
-        .replace(/\\\[([\s\S]+?)\\\]/g, (_, tex) => keepMath(tex, true))
-        .replace(/\\\(([\s\S]+?)\\\)/g, (_, tex) => keepMath(tex, false))
-        // Single $...$: no space just inside the dollars and no digit right after the closing one,
-        // so prices like "$5 and $10" are left alone.
-        .replace(/\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\d)/g, (_, tex) => keepMath(tex, false));
-
+    value = escapeHTML(value);
     value = value.replace(/\*\*(.+?)\*\*/g, '<strong class="highlight">$1</strong>');
     value = value.replace(/\*(.+?)\*/g, "<em>$1</em>").replace(/_(.+?)_/g, "<em>$1</em>");
     value = value.replace(/✔\s*/g, "✅ ");
-    value = value.replace(/\u0001(\d+)\u0001/g, (_, index) => math[Number(index)]);
-    return value.replace(/\u0000(\d+)\u0000/g, (_, index) => code[Number(index)]);
+    return value.replace(/\u0001(\d+)\u0001/g, (_, index) => slots[Number(index)]);
+}
+
+const KATEX_OPTIONS = { throwOnError: true, output: "html", strict: "ignore", trust: false, maxSize: 20, maxExpand: 500 };
+
+/** Typeset LaTeX with KaTeX. If KaTeX isn't loaded or can't parse it, show readable text instead. */
+function renderMath(tex, display) {
+    const source = String(tex).trim();
+    if (window.katex && source) {
+        try {
+            const html = window.katex.renderToString(source, { ...KATEX_OPTIONS, displayMode: display });
+            return `<span class="math-tex${display ? " math-display" : ""}" role="math" aria-label="${escapeHTML(source)}">${html}</span>`;
+        } catch (_) {
+            // Fall through to the readable-text version below.
+        }
+    }
+    return `<span class="math${display ? " math-block" : ""}">${latexWithMatrices(escapeHTML(source))}</span>`;
 }
 
 const LATEX_SYMBOLS = {
@@ -542,7 +573,7 @@ const LATEX_WORDS = ["log", "ln", "lg", "exp", "sin", "cos", "tan", "cot", "sec"
 // [[a, b], [c, d]]: an outer bracket holding one or more [row] brackets separated by commas.
 const MATRIX_LITERAL = /\[\s*\[[^\[\]\n]*\](?:\s*,\s*\[[^\[\]\n]*\])*\s*\]/g;
 // Each cell must look like math (numbers, letters, symbols), so ordinary bracketed text isn't drawn as a matrix.
-const MATRIX_CELL = /^[\w\s.+\-−*/×÷^√()′·α-ωΑ-Ω⁰-⁹₀-₉⁻⁺&#;]{1,30}$/u;
+const MATRIX_CELL = /^[\w\s.+\-−*/×÷^√()′·α-ωΑ-Ω⁰-⁹₀-₉⁻⁺]{1,30}$/u;
 
 /** Draw a matrix as a grid with brackets. rows: array of rows, each an array of cell HTML. */
 function matrixHTML(rows, bracket = "bracket") {
@@ -559,7 +590,15 @@ function renderMatrixLiteral(text) {
     if (!rows.length || columns === 0 || rows.some((row) => row.length !== columns)) return "";
     // Long words (5+ letters) mean ordinary bracketed text such as [[Page 3], [Slide 2]], not a matrix.
     if (cells.length < 2 || cells.some((cell) => !cell || !MATRIX_CELL.test(cell) || /[A-Za-z]{5,}/.test(cell))) return "";
-    return matrixHTML(rows.map((row) => row.map((cell) => latexToReadable(cell))));
+    if (window.katex) {
+        const tex = `\\begin{bmatrix} ${rows.map((row) => row.join(" & ")).join(" \\\\ ")} \\end{bmatrix}`;
+        try {
+            return `<span class="math-tex" role="math" aria-label="${escapeHTML(text)}">${window.katex.renderToString(tex, KATEX_OPTIONS)}</span>`;
+        } catch (_) {
+            // Fall back to the drawn grid below.
+        }
+    }
+    return matrixHTML(rows.map((row) => row.map((cell) => latexToReadable(escapeHTML(cell)))));
 }
 
 /** Like latexToReadable, but also draws \begin{pmatrix}…\end{pmatrix} style matrices. */
@@ -685,9 +724,30 @@ function toggleRawContent() {
     if (willOpen) content.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-function renderError(message) {
-    $("result").innerHTML = `<div class="error-banner" role="alert"><span aria-hidden="true">⚠️</span><div><strong>Could not create the notes</strong><div>${escapeHTML(message)}</div><div class="error-tip">Try a clear topic or a supported document with selectable text.</div></div></div>`;
+// Error codes from the server that can be fixed with the visitor's own key, or by retrying.
+const KEY_FIX_CODES = ["shared_quota", "shared_key_unavailable", "ai_busy"];
+const RETRY_CODES = ["ai_busy", "user_key_busy", "user_key_invalid", "user_key_error"];
+
+function renderError(message, code = "") {
+    const isOwnKeyProblem = code.startsWith("user_key_");
+    const actions = [];
+    if (KEY_FIX_CODES.includes(code)) actions.push(`<button type="button" class="primary-btn small-btn" data-action="open-key">🔑 Use my own free key</button>`);
+    if (isOwnKeyProblem && code !== "user_key_busy") actions.push(`<button type="button" class="primary-btn small-btn" data-action="open-key">🔑 Check my API key</button>`);
+    if (RETRY_CODES.includes(code)) actions.push(`<button type="button" class="tool-btn" data-action="retry">↻ Try again</button>`);
+    if (KEY_FIX_CODES.includes(code) || isOwnKeyProblem) actions.push(`<a class="tool-btn" href="how-to-use.html#api-key">How to get a free key</a>`);
+    const tip = code ? "" : `<div class="error-tip">Try a clear topic or a supported document with selectable text.</div>`;
+
+    $("result").innerHTML = `<div class="error-banner" role="alert"><span aria-hidden="true">⚠️</span><div><strong>Could not create the notes</strong><div>${escapeHTML(message)}</div>${tip}${actions.length ? `<div class="error-actions">${actions.join("")}</div>` : ""}</div></div>`;
+    $("result").querySelectorAll("[data-action='open-key']").forEach((button) => button.addEventListener("click", openApiKeyPanel));
+    $("result").querySelector("[data-action='retry']")?.addEventListener("click", generateNotes);
     $("result").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+function openApiKeyPanel() {
+    const panel = $("apiKeyPanel");
+    panel.open = true;
+    panel.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => $("apiKeyInput").focus({ preventScroll: true }), 350);
 }
 function showToast(message) {
     const toast = $("toast");

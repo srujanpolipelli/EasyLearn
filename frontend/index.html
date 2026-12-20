@@ -10,12 +10,23 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=Kalam:wght@300;400;700&family=Patrick+Hand&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=11">
+    <link rel="stylesheet" href="vendor/katex/katex.min.css?v=0.19.1">
+    <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
+    <a class="skip-link" href="#create-notes-heading">Skip to the notes form</a>
+    <nav class="site-nav" aria-label="Main">
+        <div class="site-nav-inner">
+            <a class="brand-name" href="./" aria-label="EasyLearn home"><span aria-hidden="true">📚</span> EasyLearn</a>
+            <div class="nav-links">
+                <a href="./" aria-current="page">Create notes</a>
+                <a href="how-to-use.html">How to use</a>
+            </div>
+        </div>
+    </nav>
+
     <div class="app-wrapper">
         <header class="main-header">
-            <div class="brand-name">📚 EasyLearn</div>
             <div class="header-badge">✨ Free study-note generator</div>
             <h1>Turn study material into notes you can understand</h1>
             <p class="subtitle">Enter a topic or upload a document. EasyLearn extracts the important ideas and creates structured notes, revision points, and self-test questions.</p>
@@ -62,6 +73,18 @@
                     <button type="button" class="sample-btn" data-topic="Machine Learning Basics">🤖 Machine learning</button>
                     <button type="button" class="sample-btn" data-topic="Climate Change Effects">🌍 Climate change</button>
                 </div>
+
+                <div class="sample-links formula-samples" aria-label="Math formula sheets">
+                    <span class="sample-label">📐 Formula sheets:</span>
+                    <button type="button" class="sample-btn" data-topic="Trigonometry formulas">Trigonometry</button>
+                    <button type="button" class="sample-btn" data-topic="Differentiation formulas">Differentiation</button>
+                    <button type="button" class="sample-btn" data-topic="Integration formulas">Integration</button>
+                    <button type="button" class="sample-btn" data-topic="Matrix and determinant formulas">Matrices</button>
+                    <button type="button" class="sample-btn" data-topic="ODE and Vector Calculus (ODVC) formulas">ODE &amp; vector calculus</button>
+                    <button type="button" class="sample-btn" data-topic="Laplace transform formulas">Laplace transforms</button>
+                    <button type="button" class="sample-btn" data-topic="Probability and statistics formulas">Probability &amp; statistics</button>
+                </div>
+                <p class="field-help">Tip: add the word <strong>formulas</strong> to any topic (for example “Fourier series formulas”) to get a compact formula sheet.</p>
             </div>
 
             <div id="documentPanel" class="input-panel" role="tabpanel" aria-labelledby="documentTab" hidden>
@@ -97,7 +120,20 @@
                     <span id="apiKeyStatus" class="api-key-status">Using EasyLearn's shared key</span>
                 </summary>
                 <div class="api-key-body">
-                    <p class="field-help">With your own free key you get your own usage limit, so you won't be blocked when the shared key is busy. Get one at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.</p>
+                    <p class="field-help">With your own free key you get your own usage limit, so you won't be blocked when the shared key is busy.</p>
+
+                    <div class="key-steps-card">
+                        <p class="key-steps-title">How to get a free key (about 2 minutes, no card needed)</p>
+                        <ol class="key-steps">
+                            <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio → API keys</a> and sign in with any Google account.</li>
+                            <li>Accept the terms if Google asks.</li>
+                            <li>Click <strong>Create API key</strong>. If you're asked for a project, choose a <strong>new project</strong>: each project has its own free limit.</li>
+                            <li>Copy the key. New keys start with <code class="inline-code">AQ.</code></li>
+                            <li>Paste it in the box below and generate your notes. A brand-new key can take about a minute to start working.</li>
+                        </ol>
+                        <a class="key-steps-more" href="how-to-use.html#api-key">Full guide with troubleshooting →</a>
+                    </div>
+
                     <label class="field-label" for="apiKeyInput">Gemini API key</label>
                     <div class="api-key-control">
                         <input type="password" id="apiKeyInput" maxlength="320" placeholder="Paste your key (starts with AQ. or AIza)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="apiKeySecurity">
@@ -124,7 +160,14 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+    <footer class="site-footer">
+        <span>📚 EasyLearn</span>
+        <a href="how-to-use.html">How to use</a>
+        <a href="how-to-use.html#privacy">Privacy &amp; security</a>
+    </footer>
+
+    <script src="vendor/katex/katex.min.js?v=0.19.1" defer></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js" defer></script>
-    <script src="script.js?v=11" defer></script>
+    <script src="script.js?v=12" defer></script>
 </body>
 </html>
