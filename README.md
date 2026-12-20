@@ -22,6 +22,15 @@ Files may be up to 3 MB. Old `.doc`/`.ppt` files must be saved as `.docx`/`.pptx
 3. Pollinations AI is used as a secondary provider.
 4. If both services are unavailable, EasyLearn creates conservative extractive notes from the source rather than inventing content.
 
+### Visitors' own API keys
+
+Visitors can paste their own Gemini API key under **Use your own Gemini API key**. Then:
+
+- The key is kept only in that browser tab's memory, never saved, and cleared when the page is closed or refreshed.
+- It is sent over HTTPS in the `X-User-Gemini-Key` request header, used only for that request, and never stored, logged, or returned.
+- If their key fails (invalid or out of quota), they get a clear error. The app does not switch to the site's key or another AI service.
+- If the field is empty, the site's own `GEMINI_API_KEY` is used, as before.
+
 Uploaded document text is sent to the configured AI provider to generate notes. Do not upload confidential documents unless this data flow is acceptable.
 
 ## Run locally on Windows

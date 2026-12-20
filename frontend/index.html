@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=Kalam:wght@300;400;700&family=Patrick+Hand&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=7">
+    <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
     <div class="app-wrapper">
@@ -90,6 +90,24 @@
                     <span class="button-label">Generate notes from file</span><span aria-hidden="true">✍️</span>
                 </button>
             </div>
+
+            <details class="api-key-panel" id="apiKeyPanel">
+                <summary>
+                    <span><span aria-hidden="true">🔑</span> Use your own Gemini API key <span class="optional-tag">optional</span></span>
+                    <span id="apiKeyStatus" class="api-key-status">Using EasyLearn's shared key</span>
+                </summary>
+                <div class="api-key-body">
+                    <p class="field-help">With your own free key you get your own usage limit, so you won't be blocked when the shared key is busy. Get one at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.</p>
+                    <label class="field-label" for="apiKeyInput">Gemini API key</label>
+                    <div class="api-key-control">
+                        <input type="password" id="apiKeyInput" maxlength="120" placeholder="Paste your key (starts with AIza…)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="apiKeySecurity">
+                        <button id="toggleKeyBtn" class="tool-btn" type="button" aria-pressed="false">Show</button>
+                        <button id="clearKeyBtn" class="tool-btn" type="button">Clear</button>
+                    </div>
+                    <div id="apiKeyError" class="inline-error" role="alert" hidden></div>
+                    <p id="apiKeySecurity" class="privacy-note">🔒 Your key is kept only in this browser tab and is never saved. It is sent securely (HTTPS) with each request, used once to talk to Google, and is never stored or logged. It is removed when you close or refresh the page. Leave this empty to use EasyLearn's shared key.</p>
+                </div>
+            </details>
         </section>
 
         <section id="statusContainer" class="status-container" role="status" aria-live="polite" aria-atomic="true" hidden>
@@ -107,6 +125,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js" defer></script>
-    <script src="script.js?v=6" defer></script>
+    <script src="script.js?v=8" defer></script>
 </body>
 </html>

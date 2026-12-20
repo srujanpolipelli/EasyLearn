@@ -88,8 +88,56 @@ window.addEventListener("DOMContentLoaded", () => {
     });
     $("removeFileBtn").addEventListener("click", clearSelectedFile);
 
+    // Optional personal API key: kept only in this tab's memory, never saved anywhere.
+    const keyInput = $("apiKeyInput");
+    keyInput.value = ""; // Don't let the browser restore an old value
+    keyInput.addEventListener("input", updateApiKeyStatus);
+    $("toggleKeyBtn").addEventListener("click", () => {
+        const show = keyInput.type === "password";
+        keyInput.type = show ? "text" : "password";
+        $("toggleKeyBtn").textContent = show ? "Hide" : "Show";
+        $("toggleKeyBtn").setAttribute("aria-pressed", String(show));
+    });
+    $("clearKeyBtn").addEventListener("click", () => {
+        keyInput.value = "";
+        keyInput.type = "password";
+        $("toggleKeyBtn").textContent = "Show";
+        $("toggleKeyBtn").setAttribute("aria-pressed", "false");
+        updateApiKeyStatus();
+        showToast("Key removed. Using EasyLearn's shared key.");
+    });
+    // Wipe the key when the page is closed, refreshed, or stored in the back/forward cache.
+    window.addEventListener("pagehide", () => { keyInput.value = ""; });
+
     updateGenerateButtons();
 });
+
+const API_KEY_PATTERN = /^[A-Za-z0-9_-]{30,120}$/;
+
+/** Returns the visitor's key, "" when empty, or null when what they typed isn't a valid key. */
+function getUserApiKey() {
+    const value = $("apiKeyInput").value.trim();
+    if (!value) return "";
+    return API_KEY_PATTERN.test(value) ? value : null;
+}
+
+function updateApiKeyStatus() {
+    const key = getUserApiKey();
+    const status = $("apiKeyStatus");
+    const error = $("apiKeyError");
+    $("apiKeyInput").classList.toggle("invalid", key === null);
+    if (key === null) {
+        status.textContent = "Key not valid";
+        status.classList.remove("active");
+        error.textContent = "This doesn't look like a Gemini API key. Keys contain only letters, numbers, \"-\" and \"_\", with no spaces.";
+        error.hidden = false;
+    } else {
+        status.textContent = key ? "✓ Using your key" : "Using EasyLearn's shared key";
+        status.classList.toggle("active", Boolean(key));
+        error.hidden = true;
+        error.textContent = "";
+    }
+}
 
 function handleTabKeys(event) {
     const tabs = [...document.querySelectorAll("[role='tab']")];
@@ -205,7 +253,7 @@ function updateGenerateButtons() {
 
 function setGenerating(active, inputType = currentInputType) {
     isGenerating = active;
-    document.querySelectorAll("[role='tab'], .sample-btn, #documentFile, #removeFileBtn, #documentDropZone").forEach((element) => {
+    document.querySelectorAll("[role='tab'], .sample-btn, #documentFile, #removeFileBtn, #documentDropZone, #apiKeyInput, #clearKeyBtn").forEach((element) => {
         if ("disabled" in element) element.disabled = active;
         element.setAttribute("aria-disabled", String(active));
     });
@@ -233,6 +281,16 @@ async function generateNotes() {
         inputType = FILE_TYPES[fileExtension(filename)];
     }
 
+    const userKey = getUserApiKey();
+    if (userKey === null) {
+        $("apiKeyPanel").open = true;
+        $("apiKeyInput").focus();
+        showToast("⚠️ Fix or clear the API key first");
+        return;
+    }
+    const headers = { "Content-Type": "application/json" };
+    if (userKey) headers["X-User-Gemini-Key"] = userKey;
+
     const sequence = ++requestSequence;
     setGenerating(true, inputType === "topic" ? "topic" : "document");
     currentNotesData = null;
@@ -246,8 +304,10 @@ async function generateNotes() {
     try {
         const response = await fetch(`${API_BASE}/generate-notes`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers,
             body: JSON.stringify({ input_type: inputType, content, filename }),
+            cache: "no-store",
+            referrerPolicy: "no-referrer",
             signal: controller.signal
         });
         if (sequence !== requestSequence) return;

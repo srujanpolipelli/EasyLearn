@@ -241,6 +241,35 @@ button, input, select, [tabindex="0"] { -webkit-tap-highlight-color: transparent
 .inline-error { margin-top: 10px; padding: 10px 12px; border-radius: 9px; color: var(--danger); background: var(--danger-soft); font-size: 13px; }
 .document-generate-btn { width: 100%; margin-top: 15px; }
 
+/* Optional personal API key */
+.api-key-panel { margin-top: 22px; border: 1px solid var(--border); border-radius: 13px; background: #fbfcfe; }
+.api-key-panel summary {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px;
+    min-height: 48px; padding: 11px 15px; color: #243b64; font-size: 14px; font-weight: 750;
+    cursor: pointer; list-style: none;
+}
+.api-key-panel summary::-webkit-details-marker { display: none; }
+.api-key-panel summary::after { content: "⌄"; color: var(--muted); }
+.api-key-panel[open] summary::after { content: "⌃"; }
+.optional-tag { margin-left: 4px; padding: 2px 7px; border-radius: 999px; color: var(--muted); background: #eef2f7; font-size: 11px; font-weight: 700; }
+.api-key-status { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 650; }
+.api-key-status.active { color: var(--success); }
+.api-key-body { padding: 0 15px 15px; }
+.api-key-body .field-help { margin: 0 0 12px; }
+.api-key-body a { color: var(--primary); font-weight: 700; }
+.api-key-control { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; }
+.api-key-control input {
+    min-width: 0; min-height: 44px; padding: 10px 12px; border: 2px solid #cbd5e1; border-radius: 10px;
+    color: var(--text); background: #fff; font-family: Consolas, monospace; font-size: 14px;
+}
+.api-key-control input:focus { border-color: var(--primary); outline: 0; box-shadow: 0 0 0 4px rgba(37,99,235,.1); }
+.api-key-control input.invalid { border-color: var(--danger); }
+@media (max-width: 480px) {
+    .api-key-control { grid-template-columns: 1fr 1fr; }
+    .api-key-control input { grid-column: 1 / -1; }
+    .api-key-status { margin-left: 0; flex-basis: 100%; }
+}
+
 /* Loading */
 .status-container {
     display: grid;

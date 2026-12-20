@@ -26,7 +26,7 @@ if os.path.exists(_env_path):
                 _k, _v = _line.split("=", 1)
                 os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Header, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -54,7 +54,7 @@ app.add_middleware(
     allow_origins=_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST"],
-    allow_headers=["*"],
+    allow_headers=["Content-Type", "X-User-Gemini-Key"],
 )
 
 class InputRequest(BaseModel):
@@ -599,12 +599,27 @@ def validate_ai_markdown(markdown: str) -> bool:
     return markdown.rstrip().endswith((".", "!", "?"))
 
 
-def generate_ai_notes(transcript: str, title: str, author: str, input_type: str = "") -> tuple[dict | None, str]:
+class UserKeyError(Exception):
+    """The visitor's own Gemini key failed. The message is shown to the visitor and never contains the key."""
+
+
+# Google API keys contain only letters, digits, "-" and "_". Anything else is rejected before use.
+USER_KEY_PATTERN = re.compile(r"[A-Za-z0-9_\-]{30,120}")
+
+
+def _redact(text: str, secret: str) -> str:
+    """Remove a key from text before it is printed to logs."""
+    return text.replace(secret, "[redacted]") if secret else text
+
+
+def generate_ai_notes(transcript: str, title: str, author: str, input_type: str = "",
+                      user_key: str = "") -> tuple[dict | None, str]:
     """
-    Attempts to generate detailed study notes using free AI:
-    1. Google Gemini Free Tier (if GEMINI_API_KEY is configured in environment)
-    2. Pollinations AI (keyless, completely free)
-    Returns (notes_data, source_name) or (None, "")
+    Attempts to generate detailed study notes using AI:
+    1. Google Gemini, with the visitor's own key if they gave one, otherwise the site's GEMINI_API_KEY.
+       A visitor's key is used only for this request and is never stored or logged.
+    2. Pollinations AI (keyless), only when the visitor did not give their own key.
+    Returns (notes_data, source_name) or (None, ""). Raises UserKeyError if the visitor's key fails.
     """
     gemini_prompt = build_notes_prompt(sample_transcript_for_ai(transcript, max_chars=100000), title, author, input_type)
     prompt = build_notes_prompt(sample_transcript_for_ai(transcript, max_chars=16000), title, author, input_type)
@@ -614,8 +629,12 @@ def generate_ai_notes(transcript: str, title: str, author: str, input_type: str 
     def remaining(cap: float) -> float:
         return min(cap, deadline - time.monotonic())
 
-    # 1. Try Google Gemini Free API if key is present
-    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    # 1. Try Google Gemini: the visitor's key first if given, otherwise the site's key
+    user_key = (user_key or "").strip()
+    using_user_key = bool(user_key)
+    gemini_key = user_key or os.environ.get("GEMINI_API_KEY", "").strip()
+    key_label = "your key" if using_user_key else "Free Tier"
+    last_problem = ""
     if gemini_key:
         models = [m.strip() for m in os.environ.get(
             "GEMINI_MODELS", "gemini-3.5-flash"
@@ -655,13 +674,37 @@ def generate_ai_notes(transcript: str, title: str, author: str, input_type: str 
                         "author": author,
                         "markdown": md_text,
                         "sections": []
-                    }, f"Google Gemini ({model_name}, Free Tier)"
+                    }, f"Google Gemini ({model_name}, {key_label})"
                 else:
-                    print(f"Gemini {model_name} notice: HTTP {res.status_code} - {res.text[:200]}")
+                    error_text = res.text.lower()
+                    print(f"Gemini {model_name} notice ({'visitor key' if using_user_key else 'site key'}): "
+                          f"HTTP {res.status_code} - {_redact(res.text[:200], gemini_key)}")
+                    if using_user_key:
+                        if res.status_code in (401, 403) or (
+                                res.status_code == 400 and ("api key" in error_text or "api_key" in error_text)):
+                            raise UserKeyError(
+                                "Google rejected your Gemini API key. Check that you copied the whole key "
+                                "and that it is enabled for the Gemini API, or clear the key field to use "
+                                "EasyLearn's shared key.")
+                        if res.status_code == 429:
+                            raise UserKeyError(
+                                "Your Gemini API key has reached its usage limit. Wait a little and try again, "
+                                "or clear the key field to use EasyLearn's shared key.")
+                    last_problem = "error"
             except requests.Timeout:
                 print(f"Gemini {model_name} notice: timed out, trying next model")
+                last_problem = "timeout"
+            except UserKeyError:
+                raise
             except Exception as e:
                 print(f"Gemini {model_name} notice: {type(e).__name__}")
+                last_problem = "error"
+
+    if using_user_key:
+        # Don't silently switch to the site's key or send the visitor's material to another service.
+        if last_problem == "timeout":
+            raise UserKeyError("Google Gemini took too long to answer with your key. Please try again.")
+        raise UserKeyError("Google Gemini couldn't create complete notes with your key. Please try again.")
 
     # 2. Try Pollinations AI (free, no key needed) with whatever time budget is left
     timeout = remaining(40)
@@ -710,7 +753,19 @@ def health():
     return {"status": "ok"}
 
 @app.post("/generate-notes")
-def generate_notes(input_request: InputRequest):
+def generate_notes(
+    input_request: InputRequest,
+    response: Response,
+    # The visitor's optional Gemini key travels in a header (not the URL or body), is used for this
+    # request only, and is never stored, logged, or sent back.
+    x_user_gemini_key: Optional[str] = Header(default=None, alias="X-User-Gemini-Key"),
+):
+    response.headers["Cache-Control"] = "no-store"
+    user_key = (x_user_gemini_key or "").strip()
+    if user_key and not USER_KEY_PATTERN.fullmatch(user_key):
+        return {"success": False, "message": "That doesn't look like a valid Gemini API key. "
+                                             "Copy it again from Google AI Studio, or clear the field."}
+
     input_type = input_request.input_type
     content = input_request.content
     title = "Study Notes"
@@ -774,7 +829,10 @@ def generate_notes(input_request: InputRequest):
         title = f"{label}: {filename}"
         author = "Uploaded document"
 
-    notes_data, source = generate_ai_notes(transcript, title, author, input_type)
+    try:
+        notes_data, source = generate_ai_notes(transcript, title, author, input_type, user_key=user_key)
+    except UserKeyError as exc:
+        return {"success": False, "message": str(exc)}
     if not notes_data or not notes_data.get("markdown"):
         if input_type == "topic":
             return {
