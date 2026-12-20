@@ -578,6 +578,8 @@ Include 5-7 questions from basic recall to application.
 FORMATTING RULES
 - Use only #, ##, ### headings, bullet lists, numbered lists, **bold**, *italics*, and one > summary line.
 - Do not use tables or fenced code blocks.
+- Write all math, formulas and notation as plain, readable text that a student can read directly. Never use LaTeX: no $ signs, no backslash commands such as \\log, \\frac or \\times, and no ^{{}} or _{{}} braces. Use Unicode symbols instead, for example: O((log N)³), O(n²), x² + y² = r², √x, a/b, a × b, a ÷ b, ≤, ≥, ≠, ≈, ±, π, θ, Δ, Σ, ∞, →, H₂O, CO₂, 90°.
+- When a formula has several parts, explain what each symbol means in words right after it.
 - Complete every applicable section and finish every sentence.
 """
 

@@ -486,10 +486,88 @@ function formatInlineMarkdown(text) {
     let value = escapeHTML(text);
     const code = [];
     value = value.replace(/`([^`]+)`/g, (_, content) => { code.push(`<code class="inline-code">${content}</code>`); return `\u0000${code.length - 1}\u0000`; });
+
+    // Math written in LaTeX ($...$, $$...$$, \(...\), \[...\]) is shown as readable math.
+    // It's pulled out first so "_" and "*" inside formulas aren't treated as italics.
+    const math = [];
+    const keepMath = (tex, block) => {
+        math.push(`<span class="math${block ? " math-block" : ""}">${latexToReadable(tex)}</span>`);
+        return `\u0001${math.length - 1}\u0001`;
+    };
+    value = value
+        .replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => keepMath(tex, true))
+        .replace(/\\\[([\s\S]+?)\\\]/g, (_, tex) => keepMath(tex, true))
+        .replace(/\\\(([\s\S]+?)\\\)/g, (_, tex) => keepMath(tex, false))
+        // Single $...$: no space just inside the dollars and no digit right after the closing one,
+        // so prices like "$5 and $10" are left alone.
+        .replace(/\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\d)/g, (_, tex) => keepMath(tex, false));
+
     value = value.replace(/\*\*(.+?)\*\*/g, '<strong class="highlight">$1</strong>');
     value = value.replace(/\*(.+?)\*/g, "<em>$1</em>").replace(/_(.+?)_/g, "<em>$1</em>");
     value = value.replace(/✔\s*/g, "✅ ");
+    value = value.replace(/\u0001(\d+)\u0001/g, (_, index) => math[Number(index)]);
     return value.replace(/\u0000(\d+)\u0000/g, (_, index) => code[Number(index)]);
+}
+
+const LATEX_SYMBOLS = {
+    times: "×", cdot: "·", div: "÷", pm: "±", mp: "∓", le: "≤", leq: "≤", ge: "≥", geq: "≥",
+    ne: "≠", neq: "≠", approx: "≈", equiv: "≡", sim: "∼", simeq: "≃", propto: "∝", infty: "∞",
+    to: "→", rightarrow: "→", leftarrow: "←", leftrightarrow: "↔", Rightarrow: "⇒", Leftarrow: "⇐",
+    Leftrightarrow: "⇔", implies: "⇒", iff: "⇔", mapsto: "↦", uparrow: "↑", downarrow: "↓",
+    sum: "Σ", prod: "Π", int: "∫", oint: "∮", partial: "∂", nabla: "∇", sqrt: "√",
+    in: "∈", notin: "∉", ni: "∋", subset: "⊂", subseteq: "⊆", supset: "⊃", supseteq: "⊇",
+    cup: "∪", cap: "∩", setminus: "∖", emptyset: "∅", varnothing: "∅", forall: "∀", exists: "∃",
+    neg: "¬", lnot: "¬", land: "∧", wedge: "∧", lor: "∨", vee: "∨", oplus: "⊕", otimes: "⊗",
+    angle: "∠", perp: "⊥", parallel: "∥", degree: "°", circ: "∘", bullet: "•", star: "⋆",
+    ldots: "…", dots: "…", cdots: "⋯", vdots: "⋮", ddots: "⋱", prime: "′", ell: "ℓ", hbar: "ħ",
+    mathbb: "", lfloor: "⌊", rfloor: "⌋", lceil: "⌈", rceil: "⌉", langle: "⟨", rangle: "⟩",
+    alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε", varepsilon: "ε", zeta: "ζ",
+    eta: "η", theta: "θ", vartheta: "ϑ", iota: "ι", kappa: "κ", lambda: "λ", mu: "μ", nu: "ν",
+    xi: "ξ", pi: "π", rho: "ρ", sigma: "σ", tau: "τ", upsilon: "υ", phi: "φ", varphi: "φ",
+    chi: "χ", psi: "ψ", omega: "ω", Gamma: "Γ", Delta: "Δ", Theta: "Θ", Lambda: "Λ", Xi: "Ξ",
+    Pi: "Π", Sigma: "Σ", Upsilon: "Υ", Phi: "Φ", Psi: "Ψ", Omega: "Ω"
+};
+const LATEX_WORDS = ["log", "ln", "lg", "exp", "sin", "cos", "tan", "cot", "sec", "csc", "arcsin",
+    "arccos", "arctan", "sinh", "cosh", "tanh", "lim", "max", "min", "sup", "inf", "det", "gcd",
+    "mod", "bmod", "deg", "dim", "ker", "Pr", "arg"];
+
+/** Convert common LaTeX into readable text with real symbols, fractions, superscripts and subscripts. */
+function latexToReadable(tex) {
+    let s = tex.trim();
+    // Wrappers that only style text: keep their content
+    s = s.replace(/\\(?:text|textrm|textbf|textit|mathrm|mathbf|mathit|mathsf|mathcal|mathbb|operatorname|boldsymbol)\s*\{([^{}]*)\}/g, "$1");
+    // Spacing and sizing commands
+    s = s.replace(/\\(?:left|right|big|Big|bigg|Bigg)\s*(?=[()[\]|.]|\\[{}])/g, "")
+        .replace(/\\left\./g, "").replace(/\\right\./g, "")
+        .replace(/\\[,;:!> ]/g, " ").replace(/\\(?:quad|qquad)(?![a-zA-Z])/g, "  ")
+        .replace(/\\\{/g, "{").replace(/\\\}/g, "}").replace(/\\%/g, "%").replace(/\\&amp;/g, "&amp;");
+    // Degrees: ^\circ or ^{\circ}
+    s = s.replace(/\^\s*\{?\s*\\circ\s*\}?/g, "°");
+    // Fractions and roots, repeated so nested ones work
+    // Parentheses are added unless the part is a plain number, a single symbol, or already in brackets.
+    const wrap = (part) => {
+        const p = part.trim();
+        return /^(?:\d+(?:\.\d+)?|\S|\(.*\))$/u.test(p) ? p : `(${p})`;
+    };
+    for (let i = 0; i < 5; i += 1) {
+        const before = s;
+        s = s.replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, (_, a, b) => `${wrap(a)}/${wrap(b)}`);
+        s = s.replace(/\\sqrt\s*\[([^\]]*)\]\s*\{([^{}]*)\}/g, (_, n, x) => `<sup>${n.trim()}</sup>√${wrap(x)}`);
+        s = s.replace(/\\sqrt\s*\{([^{}]*)\}/g, (_, x) => `√${wrap(x)}`);
+        if (s === before) break;
+    }
+    // Named functions (log, sin, lim…) become plain words
+    s = s.replace(new RegExp(`\\\\(${LATEX_WORDS.join("|")})(?![a-zA-Z])`, "g"), "$1");
+    // Symbols and Greek letters
+    s = s.replace(/\\([a-zA-Z]+)(?![a-zA-Z])/g, (match, name) => (name in LATEX_SYMBOLS ? LATEX_SYMBOLS[name] : name));
+    // Superscripts and subscripts, with or without braces
+    for (let i = 0; i < 3; i += 1) {
+        s = s.replace(/\^\s*\{([^{}]*)\}/g, "<sup>$1</sup>").replace(/_\s*\{([^{}]*)\}/g, "<sub>$1</sub>");
+    }
+    s = s.replace(/\^\s*([A-Za-z0-9+\-*′]|&#039;)/g, "<sup>$1</sup>").replace(/_\s*([A-Za-z0-9])/g, "<sub>$1</sub>");
+    // Leftover grouping braces and doubled spaces
+    s = s.replace(/[{}]/g, "").replace(/\s{2,}/g, " ");
+    return s.trim();
 }
 
 function changeFont(fontClass) {

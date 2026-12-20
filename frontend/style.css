@@ -369,6 +369,9 @@ button, input, select, [tabindex="0"] { -webkit-tap-highlight-color: transparent
 .notes-content ul > li::before { content: "•"; position: absolute; left: 4px; color: #2563eb; font-size: 1.15em; font-weight: 800; }
 .notes-content ol > li { padding-left: 3px; }
 .highlight { padding: 1px 4px; border-radius: 3px; background: linear-gradient(104deg, rgba(254,240,138,.45), rgba(254,240,138,.9), rgba(254,240,138,.5)); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.math { font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif; font-style: normal; font-size: 1.05em; }
+.math sup, .math sub { font-size: .72em; line-height: 0; }
+.math-block { display: block; margin: 8px 0; text-align: center; font-size: 1.12em; }
 .inline-code { padding: 1px 5px; border-radius: 4px; color: #9f1239; background: rgba(148,163,184,.19); font: .84em Consolas, monospace; }
 .sticky-note { margin: 18px 0; padding: 14px 17px; border: 1px solid #fde047; border-left: 5px solid #eab308; border-radius: 8px; background: #fef9c3; box-shadow: 0 4px 9px rgba(0,0,0,.05); }
 .sticky-note-title { margin-bottom: 5px; color: #854d0e; font-weight: 800; }
