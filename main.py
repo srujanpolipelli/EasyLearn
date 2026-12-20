@@ -603,8 +603,9 @@ class UserKeyError(Exception):
     """The visitor's own Gemini key failed. The message is shown to the visitor and never contains the key."""
 
 
-# Google API keys contain only letters, digits, "-" and "_". Anything else is rejected before use.
-USER_KEY_PATTERN = re.compile(r"[A-Za-z0-9_\-]{30,120}")
+# Google issues older standard keys ("AIza...") and newer auth keys ("AQ...." with dots).
+# Both contain only letters, digits, ".", "-" and "_". Anything else is rejected before use.
+USER_KEY_PATTERN = re.compile(r"[A-Za-z0-9._\-]{20,300}")
 
 
 def _redact(text: str, secret: str) -> str:
@@ -683,9 +684,9 @@ def generate_ai_notes(transcript: str, title: str, author: str, input_type: str 
                         if res.status_code in (401, 403) or (
                                 res.status_code == 400 and ("api key" in error_text or "api_key" in error_text)):
                             raise UserKeyError(
-                                "Google rejected your Gemini API key. Check that you copied the whole key "
-                                "and that it is enabled for the Gemini API, or clear the key field to use "
-                                "EasyLearn's shared key.")
+                                "Google rejected your Gemini API key. If you just created it, wait about a "
+                                "minute (new keys take time to activate) and try again. Otherwise check that "
+                                "you copied the whole key, or clear the key field to use EasyLearn's shared key.")
                         if res.status_code == 429:
                             raise UserKeyError(
                                 "Your Gemini API key has reached its usage limit. Wait a little and try again, "
@@ -761,7 +762,7 @@ def generate_notes(
     x_user_gemini_key: Optional[str] = Header(default=None, alias="X-User-Gemini-Key"),
 ):
     response.headers["Cache-Control"] = "no-store"
-    user_key = (x_user_gemini_key or "").strip()
+    user_key = re.sub(r"[\u200b-\u200d\ufeff\u00a0]", "", x_user_gemini_key or "").strip().strip("\"'`")
     if user_key and not USER_KEY_PATTERN.fullmatch(user_key):
         return {"success": False, "message": "That doesn't look like a valid Gemini API key. "
                                              "Copy it again from Google AI Studio, or clear the field."}

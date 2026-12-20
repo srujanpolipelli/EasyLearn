@@ -112,11 +112,21 @@ window.addEventListener("DOMContentLoaded", () => {
     updateGenerateButtons();
 });
 
-const API_KEY_PATTERN = /^[A-Za-z0-9_-]{30,120}$/;
+// Accepts both Google key formats: older standard keys ("AIza…") and the newer auth keys ("AQ.…"),
+// which contain dots. Keys never contain spaces.
+const API_KEY_PATTERN = /^[A-Za-z0-9._-]{20,300}$/;
+
+/** Clean up common copy-paste extras: invisible characters, quotes, or a "GEMINI_API_KEY=" prefix. */
+function normalizeApiKey(raw) {
+    let value = raw.replace(/[\u200B-\u200D\uFEFF\u00A0]/g, "").trim();
+    value = value.replace(/^(?:GEMINI_API_KEY|GOOGLE_API_KEY)\s*=\s*/i, "");
+    value = value.replace(/^["'`]+|["'`]+$/g, "").trim();
+    return value;
+}
 
 /** Returns the visitor's key, "" when empty, or null when what they typed isn't a valid key. */
 function getUserApiKey() {
-    const value = $("apiKeyInput").value.trim();
+    const value = normalizeApiKey($("apiKeyInput").value);
     if (!value) return "";
     return API_KEY_PATTERN.test(value) ? value : null;
 }
@@ -129,7 +139,7 @@ function updateApiKeyStatus() {
     if (key === null) {
         status.textContent = "Key not valid";
         status.classList.remove("active");
-        error.textContent = "This doesn't look like a Gemini API key. Keys contain only letters, numbers, \"-\" and \"_\", with no spaces.";
+        error.textContent = "This doesn't look like a Gemini API key. Keys start with \"AQ.\" or \"AIza\" and contain only letters, numbers, \".\", \"-\" and \"_\", with no spaces.";
         error.hidden = false;
     } else {
         status.textContent = key ? "✓ Using your key" : "Using EasyLearn's shared key";
