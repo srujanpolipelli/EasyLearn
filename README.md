@@ -1,80 +1,225 @@
-# EasyLearn - Clear Study Notes
+<div align="center">
 
-EasyLearn turns a topic or uploaded study document into structured, easy-to-understand notes. The responsive interface works on phones, tablets, and laptops, and generated notes can be copied, printed, or downloaded as a ruled-paper PDF.
+# 📚 EasyLearn
 
-## Supported inputs
+**Turn any topic or study document into clear, structured, handwritten-style notes.**
 
-- Topic names
-- PDF with selectable text
-- Word (`.docx`)
-- PowerPoint (`.pptx`)
-- Excel (`.xlsx`)
-- Plain text and Markdown (`.txt`, `.md`, `.markdown`)
-- Tabular data (`.csv`, `.tsv`)
-- Structured/web text (`.json`, `.html`, `.htm`, `.xml`)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Google Gemini](https://img.shields.io/badge/Google%20Gemini-AI-4285F4?logo=google&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 
-Files may be up to 3 MB. Old `.doc`/`.ppt` files must be saved as `.docx`/`.pptx`. Scanned image-only PDFs and images need OCR, which this version does not include.
+</div>
+
+---
+
+## Overview
+
+EasyLearn is a web app that helps students study faster. Type a topic or upload a document, and EasyLearn reads the material, finds the important ideas and writes easy-to-follow study notes. The notes include a summary, key terms, detailed sections, revision points and self-test questions, all shown on a realistic notebook page.
+
+The app works on phones, tablets and laptops. Finished notes can be copied, printed or downloaded as a PDF.
+
+## Features
+
+- **Two ways to start:** type a topic name, or upload a document.
+- **Wide file support:** PDF, Word, PowerPoint, Excel, text, Markdown, CSV/TSV, JSON, HTML and XML.
+- **Accurate notes:** for uploaded documents, the notes stay grounded in the source and keep page, slide and sheet references.
+- **Complete study pack:** each set of notes has:
+  - an executive summary
+  - essential terms
+  - detailed concept sections
+  - common mistakes
+  - revision takeaways
+  - self-test questions with answers
+- **Notebook styling:** four handwriting fonts and optional ruled lines.
+- **Export options:** copy to clipboard, print, or download a PDF that keeps the ruled-paper look.
+- **Bring your own API key:** visitors can use their own Gemini key for their own usage limit. The key is handled securely and never saved.
+- **Reliable fallbacks:** if the main AI service is busy, EasyLearn tries a second service, and for documents it can still produce notes offline.
+- **Accessible design:** keyboard navigation, screen-reader announcements and support for reduced motion.
+
+## Supported files
+
+| Type | Extensions |
+|---|---|
+| PDF (with selectable text) | `.pdf` |
+| Word | `.docx` |
+| PowerPoint | `.pptx` |
+| Excel | `.xlsx` |
+| Text and Markdown | `.txt`, `.md`, `.markdown` |
+| Tables | `.csv`, `.tsv` |
+| Structured and web text | `.json`, `.html`, `.htm`, `.xml` |
+
+The maximum file size is **3 MB**. Older `.doc` and `.ppt` files should be saved as `.docx` and `.pptx` first. Scanned, image-only PDFs aren't supported, because the app doesn't include text recognition (OCR).
 
 ## How it works
 
-1. The server extracts source structure such as pages, slides, headings, tables, sheets, and rows.
-2. Google Gemini creates grounded notes when `GEMINI_API_KEY` is configured.
-3. Pollinations AI is used as a secondary provider.
-4. If both services are unavailable, EasyLearn creates conservative extractive notes from the source rather than inventing content.
+1. **Extract:** the server reads the file and keeps its structure: pages, slides, headings, tables, sheets and rows.
+2. **Generate:** Google Gemini writes the notes, following rules that keep facts, numbers and steps true to the source.
+3. **Check:** each AI answer is checked for completeness. Short or cut-off answers are rejected.
+4. **Fall back:**
+   - If Gemini is unavailable, Pollinations AI is tried next.
+   - If both are unavailable, documents still get notes built only from sentences in the source.
+   - Topics show a clear "please try again" message instead of inaccurate filler.
 
-### Visitors' own API keys
+## Tech stack
 
-Visitors can paste their own Gemini API key under **Use your own Gemini API key**. Then:
+| Layer | Technology |
+|---|---|
+| Backend | Python 3.12, FastAPI, Uvicorn |
+| AI | Google Gemini API, with Pollinations AI as a backup |
+| Document reading | PyPDF2, python-docx, python-pptx, openpyxl, Python standard library |
+| Frontend | HTML, CSS and plain JavaScript (no framework) |
+| PDF export | html2pdf.js |
 
-- The key is kept only in that browser tab's memory, never saved, and cleared when the page is closed or refreshed.
-- It is sent over HTTPS in the `X-User-Gemini-Key` request header, used only for that request, and never stored, logged, or returned.
-- If their key fails (invalid or out of quota), they get a clear error. The app does not switch to the site's key or another AI service.
-- If the field is empty, the site's own `GEMINI_API_KEY` is used, as before.
+## Getting started
 
-Uploaded document text is sent to the configured AI provider to generate notes. Do not upload confidential documents unless this data flow is acceptable.
+### Requirements
 
-## Run locally on Windows
+- Python 3.12 or newer
+- A free Google Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey). This is recommended but optional.
 
-```powershell
+### Installation
+
+```bash
+git clone https://github.com/srujanpolipelli/EasyLearn.git
+cd EasyLearn
 python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python main.py
 ```
 
-Open http://localhost:8000. The website and API run together.
+Activate the virtual environment:
 
-## Environment variables
+```bash
+# Windows
+.venv\Scripts\activate
 
-Copy `.env.example` to `.env` for local use. On Vercel or Render, add variables in the project dashboard.
+# macOS / Linux
+source .venv/bin/activate
+```
 
-| Variable | Purpose |
-|---|---|
-| `GEMINI_API_KEY` | Google Gemini API key for high-quality notes. |
-| `GEMINI_MODELS` | Optional comma-separated Gemini model order. Default: `gemini-3.5-flash`. |
-| `AI_TIME_BUDGET` | Total AI attempt budget in seconds. Default: 160. |
-| `MAX_UPLOAD_MB` | Upload limit, capped at 3.2 MB because Vercel limits request bodies. Default: 3. |
-| `ALLOWED_ORIGINS` | Comma-separated frontend origins when hosting the UI separately. |
+Install the dependencies:
 
-Never commit `.env`; it is ignored by git.
+```bash
+pip install -r requirements.txt
+```
 
-## Deploy on Vercel
+### Configuration
 
-1. Import this GitHub repository at [vercel.com](https://vercel.com).
-2. Keep the detected **FastAPI** preset and root directory `./`.
-3. Add `GEMINI_API_KEY` under Environment Variables.
-4. Deploy. Every later push to `main` redeploys automatically.
+Copy the example settings file and add your Gemini key:
 
-## Deploy on Render
+```bash
+# Windows
+copy .env.example .env
 
-Use **New > Blueprint** and select the repository. `render.yaml` contains the build, start, and health-check settings. Add `GEMINI_API_KEY` when prompted.
+# macOS / Linux
+cp .env.example .env
+```
 
-## API
+Open `.env` and set:
 
-- `GET /` - website
-- `GET /health` - health check
-- `GET /api/status` - version and status
-- `POST /generate-notes` - accepts `{input_type, content, filename}`; uploaded file content is Base64 encoded
+```
+GEMINI_API_KEY=your-key-here
+```
+
+### Run
+
+```bash
+python main.py
+```
+
+Open **http://localhost:8000** in your browser. The website and the API run together on the same server.
+
+## Configuration options
+
+All settings are optional and are read from `.env` or from your hosting provider's environment variables.
+
+| Variable | Description | Default |
+|---|---|---|
+| `GEMINI_API_KEY` | Google Gemini API key used for notes | none |
+| `GEMINI_MODELS` | Comma-separated Gemini models to try, in order | `gemini-3.5-flash` |
+| `AI_TIME_BUDGET` | Maximum seconds spent on AI before falling back | `160` |
+| `MAX_UPLOAD_MB` | Maximum upload size in MB (capped at 3.2) | `3` |
+| `ALLOWED_ORIGINS` | Allowed website origins, only needed if the frontend is hosted separately | `*` |
+
+## Using your own API key
+
+Visitors can open **🔑 Use your own Gemini API key** on the page and paste their key. This gives them their own usage limit, so they aren't affected when the shared key is busy.
+
+- If the field is empty, the site's own key is used.
+- If a visitor's key is wrong or has reached its limit, they see a clear message. The app doesn't switch to another key or service without telling them.
+
+## Privacy and security
+
+- **Visitor keys stay temporary:** a visitor's API key is kept only in that browser tab's memory and is cleared when the page is closed or refreshed.
+- **Visitor keys are never stored:** the key is sent over HTTPS in a request header, used for that single request, and never stored, logged or returned.
+- **The site key stays private:** it lives only on the server and is never sent to the browser.
+- **Uploads are checked:** files are checked for size, type, damage, encryption and unsafe contents before they are read.
+- **Document text goes to the AI service:** the text of uploaded documents is sent to the AI service to create the notes. Avoid uploading confidential material.
+- **Secrets stay out of git:** the `.env` file is excluded from git and should never be committed.
+
+## Project structure
+
+```
+EasyLearn/
+├── main.py              # FastAPI app: API, document readers, AI logic; also serves the website
+├── frontend/
+│   ├── index.html       # Page layout
+│   ├── style.css        # Responsive styles and notebook design
+│   └── script.js        # Uploads, requests, rendering and PDF export
+├── requirements.txt     # Python dependencies
+├── .python-version      # Python version used for hosting
+├── render.yaml          # Optional hosting configuration
+├── .env.example         # Example settings file
+└── README.md
+```
+
+## API reference
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/` | The website |
+| `GET` | `/health` | Health check, returns `{"status": "ok"}` |
+| `GET` | `/api/status` | App name and version |
+| `POST` | `/generate-notes` | Generate study notes |
+
+### `POST /generate-notes`
+
+**Headers**
+
+| Header | Required | Description |
+|---|---|---|
+| `Content-Type: application/json` | Yes | Request format |
+| `X-User-Gemini-Key` | No | The visitor's own Gemini API key |
+
+**Request body**
+
+```json
+{
+  "input_type": "topic | pdf | docx | ppt | xlsx | txt | md | csv | tsv | json | html | xml",
+  "content": "Topic name, or the file encoded as Base64",
+  "filename": "Original file name (for uploads)"
+}
+```
+
+**Response**
+
+```json
+{
+  "success": true,
+  "source": "Google Gemini (gemini-3.5-flash, Free Tier)",
+  "title": "Notes title",
+  "markdown": "# Generated notes...",
+  "raw_transcript": "Text extracted from the source"
+}
+```
+
+When `success` is `false`, the `message` field explains what went wrong.
+
+## Limitations
+
+- Scanned or image-only PDFs and images need OCR, which isn't included.
+- Generating detailed notes usually takes 30 to 90 seconds, depending on the AI service.
+- The shared Gemini key has a free usage limit. When it's reached, visitors can use their own key.
 
 ## License
 
-MIT License. You may use and modify this project for personal or educational use.
+This project is released under the MIT License. You're free to use and modify it for personal or educational purposes.
