@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="description" content="Turn topics and study documents into clear, structured, handwritten-style notes.">
+    <meta name="description" content="Turn any topic or study document into clear, handwritten-style notes and formula sheets.">
     <meta name="theme-color" content="#2653b2">
     <title>EasyLearn - Clear Study Notes</title>
 
@@ -11,39 +11,48 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=Kalam:wght@300;400;700&family=Patrick+Hand&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="vendor/katex/katex.min.css?v=0.19.1">
-    <link rel="stylesheet" href="style.css?v=12">
+    <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
-    <a class="skip-link" href="#create-notes-heading">Skip to the notes form</a>
+    <a class="skip-link" href="#create">Skip to the notes form</a>
     <nav class="site-nav" aria-label="Main">
         <div class="site-nav-inner">
-            <a class="brand-name" href="./" aria-label="EasyLearn home"><span aria-hidden="true">📚</span> EasyLearn</a>
+            <a class="brand-name" href="#top" aria-label="EasyLearn, back to top"><span aria-hidden="true">📚</span> EasyLearn</a>
             <div class="nav-links">
-                <a href="./" aria-current="page">Create notes</a>
-                <a href="how-to-use.html">How to use</a>
+                <a href="#create" data-nav="create" aria-current="true">Create notes</a>
+                <a href="#how-to-use" data-nav="how-to-use">How to use</a>
             </div>
         </div>
     </nav>
 
-    <div class="app-wrapper">
-        <header class="main-header">
+    <div class="app-wrapper" id="top">
+        <header class="main-header hero">
+            <span class="hero-float hero-float-1" aria-hidden="true">📐</span>
+            <span class="hero-float hero-float-2" aria-hidden="true">✏️</span>
+            <span class="hero-float hero-float-3" aria-hidden="true">📘</span>
+            <span class="hero-float hero-float-4" aria-hidden="true">∑</span>
+
             <div class="header-badge">✨ Free study-note generator</div>
-            <h1>Turn study material into notes you can understand</h1>
-            <p class="subtitle">Enter a topic or upload a document. EasyLearn extracts the important ideas and creates structured notes, revision points, and self-test questions.</p>
+            <h1>Turn any topic into <span class="gradient-text">notes you'll understand</span></h1>
+            <p class="subtitle">Type a topic or upload a file. Get clear notes, formula sheets and quiz questions in about a minute.</p>
+            <div class="hero-actions">
+                <a class="primary-btn" href="#create" data-focus-topic>Start now ✍️</a>
+                <a class="secondary-btn" href="#how-to-use">See how it works</a>
+            </div>
             <div class="feature-pills" aria-label="Main features">
-                <span>📚 Clear explanations</span>
-                <span>✍️ Notebook style</span>
+                <span>📚 Clear notes</span>
+                <span>📐 Formula sheets</span>
                 <span>⬇️ PDF download</span>
             </div>
         </header>
 
-        <section class="input-card" aria-labelledby="create-notes-heading">
+        <section class="input-card" id="create" aria-labelledby="create-notes-heading">
             <div class="section-heading">
                 <div>
                     <p class="eyebrow">Create your notes</p>
                     <h2 id="create-notes-heading">What would you like to study?</h2>
                 </div>
-                <span class="privacy-badge" title="Files are processed only to generate your notes">🔒 Secure upload</span>
+                <span class="privacy-badge" title="Files are processed only to create your notes">🔒 Secure</span>
             </div>
 
             <div class="input-tabs" role="tablist" aria-label="Choose input type">
@@ -59,15 +68,14 @@
                 <label class="field-label" for="topicInput">Topic or subject</label>
                 <div class="topic-control">
                     <span class="field-icon" aria-hidden="true">🔎</span>
-                    <input type="text" id="topicInput" maxlength="150" placeholder="For example: Photosynthesis, Newton's laws, Python dictionaries" autocomplete="off">
+                    <input type="text" id="topicInput" maxlength="150" placeholder="e.g. Photosynthesis for class 10" autocomplete="off">
                     <button id="generateBtnTopic" class="primary-btn" type="button" disabled>
                         <span class="button-label">Generate notes</span><span aria-hidden="true">✍️</span>
                     </button>
                 </div>
-                <p class="field-help">Be specific for better notes, such as “Photosynthesis for class 10” instead of “Biology”.</p>
 
                 <div class="sample-links" aria-label="Sample topics">
-                    <span class="sample-label">Try a sample:</span>
+                    <span class="sample-label">Try:</span>
                     <button type="button" class="sample-btn" data-topic="Photosynthesis">🌱 Photosynthesis</button>
                     <button type="button" class="sample-btn" data-topic="Python Dictionaries">🐍 Python dictionaries</button>
                     <button type="button" class="sample-btn" data-topic="Machine Learning Basics">🤖 Machine learning</button>
@@ -81,10 +89,9 @@
                     <button type="button" class="sample-btn" data-topic="Integration formulas">Integration</button>
                     <button type="button" class="sample-btn" data-topic="Matrix and determinant formulas">Matrices</button>
                     <button type="button" class="sample-btn" data-topic="ODE and Vector Calculus (ODVC) formulas">ODE &amp; vector calculus</button>
-                    <button type="button" class="sample-btn" data-topic="Laplace transform formulas">Laplace transforms</button>
-                    <button type="button" class="sample-btn" data-topic="Probability and statistics formulas">Probability &amp; statistics</button>
+                    <button type="button" class="sample-btn" data-topic="Laplace transform formulas">Laplace</button>
+                    <button type="button" class="sample-btn" data-topic="Probability and statistics formulas">Probability</button>
                 </div>
-                <p class="field-help">Tip: add the word <strong>formulas</strong> to any topic (for example “Fourier series formulas”) to get a compact formula sheet.</p>
             </div>
 
             <div id="documentPanel" class="input-panel" role="tabpanel" aria-labelledby="documentTab" hidden>
@@ -93,7 +100,7 @@
                 <label for="documentFile" class="document-dropzone" id="documentDropZone" tabindex="0">
                     <span class="upload-icon" aria-hidden="true">⬆️</span>
                     <span class="dropzone-title">Choose a file or drop it here</span>
-                    <span class="dropzone-subtitle">EasyLearn will read its text and organize it into study notes</span>
+                    <span class="dropzone-subtitle">PDF, Word, PowerPoint, Excel, text and more · up to 3 MB</span>
                 </label>
 
                 <div id="selectedFile" class="selected-file" hidden>
@@ -105,8 +112,8 @@
                     <button id="removeFileBtn" class="icon-btn" type="button" aria-label="Remove selected file">✕</button>
                 </div>
 
-                <p id="documentFormats" class="field-help"><strong>Supported:</strong> PDF, DOCX, PPTX, XLSX, TXT, Markdown, CSV/TSV, JSON, HTML, and XML. Maximum 3 MB.</p>
-                <p id="documentPrivacy" class="privacy-note">Text from your document is sent to the configured AI service to create the notes. Scanned image-only PDFs are not supported.</p>
+                <p id="documentFormats" class="field-help">Works with PDF, DOCX, PPTX, XLSX, TXT, Markdown, CSV/TSV, JSON, HTML and XML.</p>
+                <p id="documentPrivacy" class="field-help">Scanned (image-only) PDFs can't be read.</p>
                 <div id="fileError" class="inline-error" role="alert" hidden></div>
 
                 <button id="generateBtnDoc" class="primary-btn document-generate-btn" type="button" disabled>
@@ -116,22 +123,17 @@
 
             <details class="api-key-panel" id="apiKeyPanel">
                 <summary>
-                    <span><span aria-hidden="true">🔑</span> Use your own Gemini API key <span class="optional-tag">optional</span></span>
+                    <span><span aria-hidden="true">🔑</span> Use your own free API key <span class="optional-tag">optional</span></span>
                     <span id="apiKeyStatus" class="api-key-status">Using EasyLearn's shared key</span>
                 </summary>
                 <div class="api-key-body">
-                    <p class="field-help">With your own free key you get your own usage limit, so you won't be blocked when the shared key is busy.</p>
-
                     <div class="key-steps-card">
-                        <p class="key-steps-title">How to get a free key (about 2 minutes, no card needed)</p>
+                        <p class="key-steps-title">Get a free key in 2 minutes</p>
                         <ol class="key-steps">
-                            <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio → API keys</a> and sign in with any Google account.</li>
-                            <li>Accept the terms if Google asks.</li>
-                            <li>Click <strong>Create API key</strong>. If you're asked for a project, choose a <strong>new project</strong>: each project has its own free limit.</li>
-                            <li>Copy the key. New keys start with <code class="inline-code">AQ.</code></li>
-                            <li>Paste it in the box below and generate your notes. A brand-new key can take about a minute to start working.</li>
+                            <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> and sign in.</li>
+                            <li>Click <strong>Create API key</strong> (choose a <strong>new project</strong> if asked).</li>
+                            <li>Copy the key and paste it below.</li>
                         </ol>
-                        <a class="key-steps-more" href="how-to-use.html#api-key">Full guide with troubleshooting →</a>
                     </div>
 
                     <label class="field-label" for="apiKeyInput">Gemini API key</label>
@@ -141,7 +143,7 @@
                         <button id="clearKeyBtn" class="tool-btn" type="button">Clear</button>
                     </div>
                     <div id="apiKeyError" class="inline-error" role="alert" hidden></div>
-                    <p id="apiKeySecurity" class="privacy-note">🔒 Your key is kept only in this browser tab and is never saved. It is sent securely (HTTPS) with each request, used once to talk to Google, and is never stored or logged. It is removed when you close or refresh the page. Leave this empty to use EasyLearn's shared key.</p>
+                    <p id="apiKeySecurity" class="privacy-note">🔒 Never saved. Your key stays in this tab only and is cleared when you close or refresh the page.</p>
                 </div>
             </details>
         </section>
@@ -156,18 +158,107 @@
         </section>
 
         <main id="result" class="result-container" aria-live="polite" aria-label="Generated study notes"></main>
+
+        <!-- How to use: on the same page, reached by scrolling -->
+        <section id="how-to-use" class="howto" aria-labelledby="howto-title">
+            <div class="howto-head reveal">
+                <p class="eyebrow">How to use</p>
+                <h2 id="howto-title">Notes in 3 easy steps</h2>
+            </div>
+
+            <ol class="howto-steps">
+                <li class="howto-step reveal">
+                    <span class="howto-icon" aria-hidden="true">✏️</span>
+                    <span class="howto-num">Step 1</span>
+                    <h3>Pick a topic or file</h3>
+                    <p>Type a topic, or upload a PDF, Word, PowerPoint or Excel file.</p>
+                </li>
+                <li class="howto-step reveal">
+                    <span class="howto-icon" aria-hidden="true">⚡</span>
+                    <span class="howto-num">Step 2</span>
+                    <h3>Click Generate</h3>
+                    <p>Wait about a minute while EasyLearn writes your notes.</p>
+                </li>
+                <li class="howto-step reveal">
+                    <span class="howto-icon" aria-hidden="true">🎓</span>
+                    <span class="howto-num">Step 3</span>
+                    <h3>Study and save</h3>
+                    <p>Change the handwriting, then copy, print or download a PDF.</p>
+                </li>
+            </ol>
+
+            <div class="howto-grid">
+                <article class="howto-card reveal">
+                    <span class="howto-card-icon" aria-hidden="true">📐</span>
+                    <h3>Need formulas?</h3>
+                    <p>Add the word <strong>formulas</strong> to any topic for a quick formula sheet.</p>
+                    <div class="mini-chips">
+                        <button type="button" class="sample-btn" data-topic="Trigonometry formulas">Trigonometry</button>
+                        <button type="button" class="sample-btn" data-topic="Integration formulas">Integration</button>
+                        <button type="button" class="sample-btn" data-topic="ODE and Vector Calculus (ODVC) formulas">ODVC</button>
+                    </div>
+                </article>
+
+                <article class="howto-card reveal">
+                    <span class="howto-card-icon" aria-hidden="true">🔑</span>
+                    <h3>Seeing "AI is busy"?</h3>
+                    <p>Use your own free Google key. It takes 2 minutes and gives you your own limit.</p>
+                    <button type="button" class="secondary-btn small-btn" data-open-key>Add my free key</button>
+                </article>
+
+                <article class="howto-card reveal">
+                    <span class="howto-card-icon" aria-hidden="true">💡</span>
+                    <h3>Better notes</h3>
+                    <ul class="tick-list">
+                        <li>Be specific: “Newton's laws for class 9”</li>
+                        <li>Use PDFs with selectable text</li>
+                        <li>Keep the tab open while it works</li>
+                    </ul>
+                </article>
+            </div>
+
+            <div class="faq reveal" id="quick-fixes">
+                <h3 class="faq-title">Quick fixes</h3>
+                <details>
+                    <summary>It says the AI is busy or the limit is reached</summary>
+                    <p>Wait a minute and try again, or add your own free key.</p>
+                </details>
+                <details>
+                    <summary>Google rejected my new key</summary>
+                    <p>New keys need about a minute to start working. Wait, then try again.</p>
+                </details>
+                <details>
+                    <summary>My new key also says the limit is used up</summary>
+                    <p>The free limit belongs to the Google project. Create the key in a <strong>new project</strong>.</p>
+                </details>
+                <details>
+                    <summary>My PDF gave no notes</summary>
+                    <p>Scanned PDFs are pictures, not text. Use a PDF where you can select the words.</p>
+                </details>
+                <details id="privacy">
+                    <summary>Is my data safe?</summary>
+                    <p>Your key is never saved, and EasyLearn's own key never reaches your browser. Your document text is sent to the AI only to write your notes.</p>
+                </details>
+            </div>
+
+            <div class="howto-cta reveal">
+                <p>Ready to start?</p>
+                <a class="primary-btn" href="#create" data-focus-topic>Create my notes ✍️</a>
+            </div>
+        </section>
     </div>
 
+    <button type="button" id="backToTop" class="back-to-top" aria-label="Back to top" hidden>↑</button>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <footer class="site-footer">
         <span>📚 EasyLearn</span>
-        <a href="how-to-use.html">How to use</a>
-        <a href="how-to-use.html#privacy">Privacy &amp; security</a>
+        <a href="#how-to-use">How to use</a>
+        <a href="#privacy">Privacy</a>
     </footer>
 
     <script src="vendor/katex/katex.min.js?v=0.19.1" defer></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js" defer></script>
-    <script src="script.js?v=12" defer></script>
+    <script src="script.js?v=13" defer></script>
 </body>
 </html>

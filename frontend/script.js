@@ -37,6 +37,9 @@ let requestSequence = 0;
 let toastTimer = null;
 
 const $ = (id) => document.getElementById(id);
+// Lets the stylesheet apply scroll animations only when JavaScript is running.
+document.documentElement?.classList.add("js");
+const prefersReducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const fileExtension = (name) => name.slice(name.lastIndexOf(".")).toLowerCase();
 
 window.addEventListener("DOMContentLoaded", () => {
@@ -117,6 +120,8 @@ window.addEventListener("DOMContentLoaded", () => {
     }
     if (location.hash === "#apiKeyPanel") openApiKeyPanel();
 
+    setUpPageInteractions();
+
     updateGenerateButtons();
 });
 
@@ -154,6 +159,71 @@ function updateApiKeyStatus() {
         status.classList.toggle("active", Boolean(key));
         error.hidden = true;
         error.textContent = "";
+    }
+}
+
+/** Scroll animations, active nav link, back-to-top button, rotating examples and shortcut buttons. */
+function setUpPageInteractions() {
+    // "Start now" style buttons: scroll to the form, then put the cursor in the topic box.
+    document.querySelectorAll("[data-focus-topic]").forEach((link) => link.addEventListener("click", () => {
+        if (isGenerating) return;
+        if (currentInputType !== "topic") switchInputType("topic");
+        setTimeout(() => $("topicInput").focus({ preventScroll: true }), prefersReducedMotion ? 0 : 450);
+    }));
+    document.querySelectorAll("[data-open-key]").forEach((button) => button.addEventListener("click", openApiKeyPanel));
+
+    // Links to #privacy open that answer.
+    const openPrivacy = () => { if (location.hash === "#privacy" && $("privacy")) $("privacy").open = true; };
+    window.addEventListener("hashchange", openPrivacy);
+    openPrivacy();
+
+    // Sections fade in as they scroll into view.
+    const revealItems = document.querySelectorAll(".reveal");
+    if (prefersReducedMotion || !("IntersectionObserver" in window)) {
+        revealItems.forEach((item) => item.classList.add("visible"));
+    } else {
+        const revealer = new IntersectionObserver((entries) => entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add("visible");
+                revealer.unobserve(entry.target);
+            }
+        }), { threshold: 0.15 });
+        revealItems.forEach((item) => revealer.observe(item));
+    }
+
+    // Highlight the nav link for the part of the page you're looking at.
+    const howTo = $("how-to-use");
+    if (howTo && "IntersectionObserver" in window) {
+        const navLinks = document.querySelectorAll("[data-nav]");
+        new IntersectionObserver(([entry]) => {
+            const current = entry.isIntersecting ? "how-to-use" : "create";
+            navLinks.forEach((link) => {
+                if (link.dataset.nav === current) link.setAttribute("aria-current", "true");
+                else link.removeAttribute("aria-current");
+            });
+        }, { rootMargin: "-45% 0px -45% 0px" }).observe(howTo);
+    }
+
+    // Back-to-top button after scrolling down.
+    const backToTop = $("backToTop");
+    if (backToTop) {
+        const toggle = () => { backToTop.hidden = window.scrollY < 700; };
+        window.addEventListener("scroll", toggle, { passive: true });
+        backToTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: prefersReducedMotion ? "auto" : "smooth" }));
+        toggle();
+    }
+
+    // Rotate example topics in the empty topic box.
+    if (!prefersReducedMotion) {
+        const examples = ["e.g. Photosynthesis for class 10", "e.g. Integration formulas", "e.g. Newton's laws of motion",
+            "e.g. Python dictionaries", "e.g. ODVC formulas", "e.g. French Revolution causes"];
+        let index = 0;
+        setInterval(() => {
+            const input = $("topicInput");
+            if (input.value || document.activeElement === input) return;
+            index = (index + 1) % examples.length;
+            input.placeholder = examples[index];
+        }, 2800);
     }
 }
 
@@ -734,7 +804,7 @@ function renderError(message, code = "") {
     if (KEY_FIX_CODES.includes(code)) actions.push(`<button type="button" class="primary-btn small-btn" data-action="open-key">🔑 Use my own free key</button>`);
     if (isOwnKeyProblem && code !== "user_key_busy") actions.push(`<button type="button" class="primary-btn small-btn" data-action="open-key">🔑 Check my API key</button>`);
     if (RETRY_CODES.includes(code)) actions.push(`<button type="button" class="tool-btn" data-action="retry">↻ Try again</button>`);
-    if (KEY_FIX_CODES.includes(code) || isOwnKeyProblem) actions.push(`<a class="tool-btn" href="how-to-use.html#api-key">How to get a free key</a>`);
+    if (KEY_FIX_CODES.includes(code) || isOwnKeyProblem) actions.push(`<a class="tool-btn" href="#quick-fixes">Quick fixes</a>`);
     const tip = code ? "" : `<div class="error-tip">Try a clear topic or a supported document with selectable text.</div>`;
 
     $("result").innerHTML = `<div class="error-banner" role="alert"><span aria-hidden="true">⚠️</span><div><strong>Could not create the notes</strong><div>${escapeHTML(message)}</div>${tip}${actions.length ? `<div class="error-actions">${actions.join("")}</div>` : ""}</div></div>`;

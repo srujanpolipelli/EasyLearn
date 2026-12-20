@@ -33,7 +33,8 @@ The app works on phones, tablets and laptops. Finished notes can be copied, prin
   - self-test questions with answers
 - **Formula sheets:** add "formulas" to any topic (for example "Integration formulas" or "ODVC formulas") to get a compact sheet of standard formulas grouped by sub-topic, with short worked examples.
 - **Textbook-quality math:** formulas are typeset with KaTeX, so fractions, integrals, limits, sums, vectors, matrices and determinants display exactly as in a printed book.
-- **Built-in guide:** a "How to use" page explains every feature, how to get a free API key, and how to fix common problems.
+- **Built-in guide:** a short "How to use" section on the same page (reached by scrolling or from the top menu) shows the 3 steps, formula sheets, how to add a free API key, and quick fixes.
+- **Lively, interactive design:** animated hero, sections that fade in as you scroll, hover effects, one-click sample topics, rotating examples in the topic box, and a back-to-top button. Animations switch off automatically for people who turn on "reduce motion".
 - **Notebook styling:** four handwriting fonts and optional ruled lines.
 - **Export options:** copy to clipboard, print, or download a PDF that keeps the ruled-paper look.
 - **Bring your own API key:** visitors can use their own Gemini key for their own usage limit. The key is handled securely and never saved.
@@ -171,8 +172,8 @@ Visitors can open **🔑 Use your own Gemini API key** on the page and paste the
 EasyLearn/
 ├── main.py              # FastAPI app: API, document readers, AI logic; also serves the website
 ├── frontend/
-│   ├── index.html       # Main page: create notes
-│   ├── how-to-use.html  # User guide
+│   ├── index.html       # The website: create notes + "How to use" section
+│   ├── how-to-use.html  # Forwards old links to the "How to use" section
 │   ├── style.css        # Responsive styles and notebook design
 │   ├── script.js        # Uploads, requests, rendering, math and PDF export
 │   └── vendor/katex/    # KaTeX math typesetting library (MIT license)
