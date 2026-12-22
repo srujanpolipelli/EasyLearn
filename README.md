@@ -21,7 +21,8 @@ The app works on phones, tablets and laptops. Finished notes can be copied, prin
 
 ## Features
 
-- **Two ways to start:** type a topic name, or upload a document.
+- **Three ways to start:** type a topic name, upload a document, or paste text.
+- **Notes from YouTube videos:** paste a video's transcript (under the video: **…more**, then **Show transcript**). Timestamps are removed automatically, and the AI leaves out filler such as greetings and sponsor messages.
 - **Wide file support:** PDF, Word, PowerPoint, Excel, text, Markdown, CSV/TSV, JSON, HTML and XML.
 - **Accurate notes:** for uploaded documents, the notes stay grounded in the source and keep page, slide and sheet references.
 - **Complete study pack:** each set of notes has:
@@ -163,7 +164,7 @@ Visitors can open **🔑 Use your own Gemini API key** on the page and paste the
 - **Visitor keys are never stored:** the key is sent over HTTPS in a request header, used for that single request, and never stored, logged or returned.
 - **The site key stays private:** it lives only on the server and is never sent to the browser.
 - **Uploads are checked:** files are checked for size, type, damage, encryption and unsafe contents before they are read.
-- **Document text goes to the AI service:** the text of uploaded documents is sent to the AI service to create the notes. Avoid uploading confidential material.
+- **Document text goes to the AI service:** the text of uploaded documents and pasted text is sent to the AI service to create the notes. Avoid sending confidential material.
 - **Secrets stay out of git:** the `.env` file is excluded from git and should never be committed.
 
 ## Project structure
@@ -206,9 +207,10 @@ EasyLearn/
 
 ```json
 {
-  "input_type": "topic | pdf | docx | ppt | xlsx | txt | md | csv | tsv | json | html | xml",
-  "content": "Topic name, or the file encoded as Base64",
-  "filename": "Original file name (for uploads)"
+  "input_type": "topic | text | pdf | docx | ppt | xlsx | txt | md | csv | tsv | json | html | xml",
+  "content": "Topic name, pasted text (40 words to 250,000 characters), or the file encoded as Base64",
+  "filename": "Original file name (for uploads)",
+  "title": "Optional title (for pasted text)"
 }
 ```
 

@@ -57,6 +57,14 @@ window.addEventListener("DOMContentLoaded", () => {
     });
     $("generateBtnTopic").addEventListener("click", generateNotes);
     $("generateBtnDoc").addEventListener("click", generateNotes);
+    $("generateBtnText").addEventListener("click", generateNotes);
+    $("pasteInput").addEventListener("input", updateGenerateButtons);
+    $("clearPasteBtn").addEventListener("click", () => {
+        if (isGenerating) return;
+        $("pasteInput").value = "";
+        updateGenerateButtons();
+        $("pasteInput").focus();
+    });
 
     document.querySelectorAll("[data-topic]").forEach((button) => {
         button.addEventListener("click", () => {
@@ -243,7 +251,7 @@ function handleTabKeys(event) {
 }
 
 function switchInputType(type) {
-    if (isGenerating || !["topic", "document"].includes(type)) return;
+    if (isGenerating || !["topic", "document", "text"].includes(type)) return;
     currentInputType = type;
     document.querySelectorAll("[role='tab']").forEach((tab) => {
         const active = tab.dataset.inputType === type;
@@ -253,8 +261,10 @@ function switchInputType(type) {
     });
     $("topicPanel").hidden = type !== "topic";
     $("documentPanel").hidden = type !== "document";
+    $("textPanel").hidden = type !== "text";
     updateGenerateButtons();
     if (type === "topic") $("topicInput").focus();
+    else if (type === "text") $("pasteInput").focus();
     else $("documentDropZone").focus();
 }
 
@@ -334,21 +344,43 @@ function showFileError(message) {
 function clearFileError() { $("fileError").hidden = true; $("fileError").textContent = ""; }
 function formatBytes(bytes) { return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`; }
 
+// Pasted text: same limits as the server. Timestamps like "12:45" aren't counted as words.
+const MIN_PASTE_WORDS = 40;
+const MAX_PASTE_CHARS = 250000;
+const countWords = (text) => (text.replace(/\b\d{1,2}(?::\d{2}){1,2}\b/g, " ").match(/[\p{L}\p{N}_]+/gu) || []).length;
+
+function updatePasteCount() {
+    const text = $("pasteInput").value;
+    const words = countWords(text);
+    const tooLong = text.length > MAX_PASTE_CHARS;
+    const counter = $("pasteCount");
+    counter.textContent = tooLong
+        ? `${words.toLocaleString()} words · too long, please paste up to about 40,000 words`
+        : `${words.toLocaleString()} ${words === 1 ? "word" : "words"}`;
+    counter.classList.toggle("too-long", tooLong);
+    return words >= MIN_PASTE_WORDS && !tooLong;
+}
+
 function updateGenerateButtons() {
     $("generateBtnTopic").disabled = isGenerating || !$("topicInput").value.trim();
     $("generateBtnDoc").disabled = isGenerating || isReadingFile || !selectedFile || !selectedFileBase64;
+    $("generateBtnText").disabled = !updatePasteCount() || isGenerating;
 }
 
 function setGenerating(active, inputType = currentInputType) {
     isGenerating = active;
-    document.querySelectorAll("[role='tab'], .sample-btn, #documentFile, #removeFileBtn, #documentDropZone, #apiKeyInput, #clearKeyBtn").forEach((element) => {
+    document.querySelectorAll("[role='tab'], .sample-btn, #documentFile, #removeFileBtn, #documentDropZone, #apiKeyInput, #clearKeyBtn, #pasteInput, #pasteTitle, #clearPasteBtn").forEach((element) => {
         if ("disabled" in element) element.disabled = active;
         element.setAttribute("aria-disabled", String(active));
     });
-    const topicButton = $("generateBtnTopic");
-    const docButton = $("generateBtnDoc");
-    topicButton.querySelector(".button-label").textContent = active && inputType === "topic" ? "Creating notes…" : "Generate notes";
-    docButton.querySelector(".button-label").textContent = active && inputType !== "topic" ? "Analyzing file…" : "Generate notes from file";
+    const labels = [
+        ["generateBtnTopic", "topic", "Creating notes…", "Generate notes"],
+        ["generateBtnDoc", "document", "Analyzing file…", "Generate notes from file"],
+        ["generateBtnText", "text", "Creating notes…", "Generate notes from text"],
+    ];
+    for (const [id, type, busyLabel, idleLabel] of labels) {
+        $(id).querySelector(".button-label").textContent = active && inputType === type ? busyLabel : idleLabel;
+    }
     updateGenerateButtons();
 }
 
@@ -358,10 +390,19 @@ async function generateNotes() {
     let inputType = currentInputType;
     let content = "";
     let filename = "uploaded_file";
+    let title;
 
     if (inputType === "topic") {
         content = $("topicInput").value.trim();
         if (!content) { showToast("⚠️ Enter a topic first"); $("topicInput").focus(); return; }
+    } else if (inputType === "text") {
+        content = $("pasteInput").value.trim();
+        if (!updatePasteCount()) {
+            showToast(content.length > MAX_PASTE_CHARS ? "⚠️ The text is too long" : `⚠️ Paste at least ${MIN_PASTE_WORDS} words first`);
+            $("pasteInput").focus();
+            return;
+        }
+        title = $("pasteTitle").value.trim() || undefined;
     } else {
         if (!selectedFile || !selectedFileBase64) { showToast("⚠️ Choose a document first"); $("documentDropZone").focus(); return; }
         content = selectedFileBase64;
@@ -380,7 +421,7 @@ async function generateNotes() {
     if (userKey) headers["X-User-Gemini-Key"] = userKey;
 
     const sequence = ++requestSequence;
-    setGenerating(true, inputType === "topic" ? "topic" : "document");
+    setGenerating(true, ["topic", "text"].includes(inputType) ? inputType : "document");
     currentNotesData = null;
     $("result").innerHTML = "";
     showLoading();
@@ -393,7 +434,7 @@ async function generateNotes() {
         const response = await fetch(`${API_BASE}/generate-notes`, {
             method: "POST",
             headers,
-            body: JSON.stringify({ input_type: inputType, content, filename }),
+            body: JSON.stringify({ input_type: inputType, content, filename, title }),
             cache: "no-store",
             referrerPolicy: "no-referrer",
             signal: controller.signal
@@ -422,7 +463,7 @@ async function generateNotes() {
         if (sequence !== requestSequence) return;
         console.error("Generation error:", error);
         if (error.name === "AbortError") {
-            renderError("The AI took too long to respond. Please try again; a shorter topic or document may finish faster.");
+            renderError("The AI took too long to respond. Please try again; a shorter topic, document or text may finish faster.");
         } else if (API_BASE === LOCAL_API && error instanceof TypeError) {
             renderError("Could not connect to EasyLearn on port 8000. Start the server in VS Code, then try again.");
         } else {
@@ -463,10 +504,9 @@ function createProgressTimers() {
 
 function renderNotes(data) {
     const today = new Date().toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-    const inputIcon = data.input_type === "topic" ? "📝" : "📄";
-    const inputLabel = data.input_type === "topic" ? "Topic" : "Document";
+    const [inputIcon, inputLabel] = { topic: ["📝", "Topic"], text: ["\u{1F4CB}", "Pasted text"] }[data.input_type] || ["📄", "Document"];
     const basicWarning = (data.source || "").includes("Smart NLP")
-        ? `<div class="source-warning">⚠️ These are basic notes built from your document's own sentences, because the AI wasn't available. ${escapeHTML(data.ai_notice || "Try again later for a more detailed explanation.")}</div>` : "";
+        ? `<div class="source-warning">⚠️ These are basic notes built from your ${data.input_type === "text" ? "text's" : "document's"} own sentences, because the AI wasn't available. ${escapeHTML(data.ai_notice || "Try again later for a more detailed explanation.")}</div>` : "";
 
     $("result").innerHTML = `
         <section class="source-card" aria-label="Notes source">

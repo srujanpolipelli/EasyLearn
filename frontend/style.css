@@ -172,7 +172,7 @@ button, input, select, [tabindex="0"] { -webkit-tap-highlight-color: transparent
 
 .input-tabs {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 5px;
     padding: 5px;
     border: 1px solid var(--border);
@@ -282,6 +282,27 @@ button, input, select, [tabindex="0"] { -webkit-tap-highlight-color: transparent
 .selected-file-details span { color: #547261; font-size: 12px; }
 .icon-btn { width: 42px; height: 42px; border: 0; border-radius: 10px; color: #475467; background: transparent; cursor: pointer; }
 .icon-btn:hover { color: var(--danger); background: #fee4e2; }
+/* Paste text */
+.paste-area, .text-field {
+    width: 100%; padding: 12px 14px; border: 2px solid #cbd5e1; border-radius: 14px;
+    color: var(--text); background: var(--surface-soft); font: inherit; font-size: 15px; line-height: 1.55;
+    transition: border-color .15s, box-shadow .15s, background .15s;
+}
+.paste-area { display: block; min-height: 190px; max-height: 60vh; resize: vertical; }
+.paste-area:focus, .text-field:focus { outline: 0; border-color: var(--primary); background: #fff; box-shadow: 0 0 0 4px rgba(37,99,235,.1); }
+.paste-area::placeholder, .text-field::placeholder { color: #8492a6; }
+.paste-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; color: var(--muted); font-size: 12px; font-weight: 650; }
+.paste-meta .too-long { color: var(--danger); }
+.link-btn { min-height: 32px; padding: 4px 6px; border: 0; color: var(--primary); background: none; font-size: 13px; font-weight: 700; cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+.paste-title-label { margin-top: 14px; }
+.yt-help { margin-top: 14px; border: 1px solid #e7edf5; border-radius: 12px; background: var(--surface-soft); }
+.yt-help[open] { background: #fff; border-color: #c7d7fe; }
+.yt-help summary { min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 10px 14px; color: #172033; font-size: 14px; font-weight: 700; cursor: pointer; }
+.yt-help ol { margin: 0; padding: 0 16px 0 36px; color: #344054; font-size: 14px; line-height: 1.6; }
+.yt-help li { margin-bottom: 4px; }
+.yt-help p { margin: 6px 0 0; padding: 0 14px 12px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+
 .inline-error { margin-top: 10px; padding: 10px 12px; border-radius: 9px; color: var(--danger); background: var(--danger-soft); font-size: 13px; }
 .document-generate-btn { width: 100%; margin-top: 15px; }
 
