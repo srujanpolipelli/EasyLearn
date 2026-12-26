@@ -428,7 +428,7 @@ async function generateNotes() {
 
     const controller = new AbortController();
     const abortTimer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-    const timers = createProgressTimers();
+    const timers = createProgressTimers(!["topic", "text"].includes(inputType));
 
     try {
         const response = await fetch(`${API_BASE}/generate-notes`, {
@@ -484,11 +484,17 @@ function showLoading() {
     $("statusContainer").scrollIntoView({ behavior: "smooth", block: "center" });
 }
 function hideLoading() { $("statusContainer").hidden = true; }
-function createProgressTimers() {
+function createProgressTimers(isDocument = false) {
     const started = Date.now();
+    const steps = isDocument
+        ? [["Going through every page and slide…", "Making sure no topic is left out."],
+           ["Explaining each topic clearly…", "Covering diagrams, formulas, derivations and problems step by step."]]
+        : [["Understanding the content…", "Finding definitions, processes, facts, and examples."],
+           ["Writing clear study notes…", "Organizing the material into easy-to-review sections."]];
+    const show = ([title, step]) => { $("statusTitle").textContent = title; $("statusStep").textContent = step; };
     return [
-        setTimeout(() => { $("statusTitle").textContent = "Understanding the content…"; $("statusStep").textContent = "Finding definitions, processes, facts, and examples."; }, 3500),
-        setTimeout(() => { $("statusTitle").textContent = "Writing clear study notes…"; $("statusStep").textContent = "Organizing the material into easy-to-review sections."; }, 14000),
+        setTimeout(() => show(steps[0]), 3500),
+        setTimeout(() => show(steps[1]), 14000),
         setTimeout(() => {
             const update = () => {
                 if ($("statusContainer").hidden) return;
@@ -515,6 +521,7 @@ function renderNotes(data) {
                 <div class="source-title">${escapeHTML(data.title)}</div>
                 <div class="source-meta">${inputLabel} · ${escapeHTML(data.author)}</div>
                 <span class="source-badge">✓ Generated with ${escapeHTML(data.source || "EasyLearn")}</span>
+                ${coverageNote(data.coverage)}
                 ${basicWarning}
             </div>
         </section>
@@ -563,6 +570,22 @@ function renderNotes(data) {
     $("rawContentBtn").addEventListener("click", toggleRawContent);
     $("rawToggle").addEventListener("click", toggleRawContent);
     $("result").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/** For uploads: "📑 Covers all 21 slides", so students can see nothing was left out. */
+function coverageNote(coverage) {
+    const required = Number(coverage?.required) || 0;
+    if (!required) return "";
+    const total = Math.max(Number(coverage.total) || 0, required);
+    const copied = Number(coverage.copied) || 0;
+    const unit = ["page", "slide", "sheet", "part"].includes(coverage.unit) ? coverage.unit : "page";
+    const count = (n, word = unit) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    const skipped = total - required;
+    let text = skipped > 0
+        ? `📑 Covers all ${count(required)} with content (${count(skipped, `title or thank-you ${unit}`)} skipped)`
+        : `📑 Covers all ${count(required)}`;
+    if (copied > 0) text += ` · ${count(copied)} shown as written in the file because the AI ran out of time`;
+    return `<div class="coverage-note">${escapeHTML(text)}</div>`;
 }
 
 function parseMarkdownToNotesHTML(markdown) {

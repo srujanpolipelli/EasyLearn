@@ -25,6 +25,8 @@ The app works on phones, tablets and laptops. Finished notes can be copied, prin
 - **Notes from YouTube videos:** paste a video's transcript (under the video: **…more**, then **Show transcript**). Timestamps are removed automatically, and the AI leaves out filler such as greetings and sponsor messages.
 - **Wide file support:** PDF, Word, PowerPoint, Excel, text, Markdown, CSV/TSV, JSON, HTML and XML.
 - **Accurate notes:** for uploaded documents, the notes stay grounded in the source and keep page, slide and sheet references.
+- **Nothing skipped in uploads:** EasyLearn goes through every page or slide, checks that each one with content appears in the notes, and fills in any it missed. The notes card shows the result, for example "📑 Covers all 19 slides with content".
+- **Diagrams, formulas, derivations and problems:** the AI sees the original PDF pages and the pictures on slides, so it can explain diagrams, graphs and flowcharts. Formulas are listed with the meaning of every symbol, derivations are written as numbered steps, and problems are solved step by step. All formulas are also collected in a formula sheet.
 - **Complete study pack:** each set of notes has:
   - an executive summary
   - essential terms
@@ -59,9 +61,12 @@ The maximum file size is **3 MB**. Older `.doc` and `.ppt` files should be saved
 
 ## How it works
 
-1. **Extract:** the server reads the file and keeps its structure: pages, slides, headings, tables, sheets and rows.
+1. **Extract:** the server reads the file and keeps its structure: pages, slides, headings, tables, sheets and rows. PowerPoint charts, SmartArt, flowchart arrows and pictures are read too.
 2. **Generate:** Google Gemini writes the notes, following rules that keep facts, numbers and steps true to the source. Formulas are written in LaTeX and typeset in the browser with KaTeX.
+   - Uploaded documents are split into parts (at most 8) that are written at the same time, together with the summary and revision sections, so nothing has to be shortened to fit one answer.
+   - Each part comes with its original PDF pages or slide pictures, so the AI can read diagrams the text misses.
 3. **Check:** each AI answer is checked for completeness. Short or cut-off answers are rejected.
+   - For uploads, EasyLearn checks that every page or slide with content is named in the notes. Missing ones are sent again; if the AI still can't explain them in time, their own text is shown, marked as such.
 4. **Fall back:**
    - If one Gemini model is out of quota, overloaded or slow, the next model is tried.
    - If Gemini is unavailable, Pollinations AI is tried next.
@@ -222,7 +227,8 @@ EasyLearn/
   "source": "Google Gemini (gemini-3.5-flash, Free Tier)",
   "title": "Notes title",
   "markdown": "# Generated notes...",
-  "raw_transcript": "Text extracted from the source"
+  "raw_transcript": "Text extracted from the source",
+  "coverage": { "unit": "slide", "total": 21, "required": 19, "copied": 0 }
 }
 ```
 
@@ -238,6 +244,8 @@ When `success` is `false`, the `message` field explains what went wrong, and `er
 | `user_key_busy`, `user_key_invalid`, `user_key_error` | Other problems while using the visitor's key |
 
 When document notes are built offline because the AI was unavailable, `ai_notice` explains why.
+
+For uploads, `coverage` says how many pages or slides the file has (`total`), how many have content and are covered by the notes (`required`), and how many of those are shown as written in the file because the AI couldn't explain them in time (`copied`). It is `null` for topics, pasted text and offline notes.
 
 ## Limitations
 

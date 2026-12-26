@@ -367,6 +367,7 @@ button, input, select, [tabindex="0"] { -webkit-tap-highlight-color: transparent
 .source-meta { margin-top: 4px; color: var(--muted); font-size: 12px; }
 .source-badge { display: inline-flex; margin-top: 7px; padding: 4px 8px; border-radius: 7px; color: var(--success); background: #dcfce7; font-size: 11px; font-weight: 800; }
 .source-warning { margin-top: 7px; color: #a15c00; font-size: 12px; line-height: 1.45; }
+.coverage-note { margin-top: 7px; color: #067647; font-size: 12px; font-weight: 700; line-height: 1.45; }
 
 .notebook-toolbar {
     position: sticky;
